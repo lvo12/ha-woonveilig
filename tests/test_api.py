@@ -1,0 +1,121 @@
+"""Tests for the gateway client."""
+
+from __future__ import annotations
+
+import aiohttp
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+import pytest
+
+from custom_components.woonveilig.api import (
+    PanelMode,
+    WoonveiligAuthError,
+    WoonveiligClient,
+    WoonveiligConnectionError,
+    basic_auth,
+)
+
+from .conftest import HOST, Gateway
+
+
+@pytest.fixture
+def client(hass: HomeAssistant, gateway: Gateway) -> WoonveiligClient:
+    """Return a client for the simulated gateway."""
+    return WoonveiligClient(async_get_clientsession(hass), HOST, "admin", "secret-password")
+
+
+async def test_reads_all_endpoints(client: WoonveiligClient) -> None:
+    """Every read returns the decoded part of the answer."""
+    assert len(await client.async_get_devices()) == 14
+    assert (await client.async_get_condition())["mode_a1"] == "Disarm"
+    assert (await client.async_get_status())["a1"]["alarm"] == "0"
+    assert (await client.async_get_logs())[0]["action"] == "Mode Changed"
+    assert (await client.async_get_info())["version"].startswith("HSGW-MAX")
+
+
+async def test_expired_session_is_retried_once(client: WoonveiligClient, gateway: Gateway) -> None:
+    """The gateway refuses the first request of a new session; the retry gets the data."""
+    gateway.session_expired["deviceListGet"] = 1
+    assert len(await client.async_get_devices()) == 14
+    assert len(gateway.calls("deviceListGet")) == 2
+
+
+async def test_session_that_stays_expired(client: WoonveiligClient, gateway: Gateway) -> None:
+    """Two expired sessions in a row are a connection problem, not a wrong password."""
+    gateway.session_expired["deviceListGet"] = 2
+    with pytest.raises(WoonveiligConnectionError, match="expired session"):
+        await client.async_get_devices()
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_refused_login(client: WoonveiligClient, gateway: Gateway, status: int) -> None:
+    """Any other refusal means the user name or password is wrong."""
+    gateway.status["deviceListGet"] = status
+    gateway.body["deviceListGet"] = "Access Denied"
+    with pytest.raises(WoonveiligAuthError):
+        await client.async_get_devices()
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "message"),
+    [
+        (500, "error", "HTTP 500"),
+        (200, "<html>not json</html>", "invalid answer"),
+        (200, '{"something": "else"}', "no device list"),
+    ],
+)
+async def test_unexpected_answers(
+    client: WoonveiligClient, gateway: Gateway, status: int, body: str, message: str
+) -> None:
+    """Errors and answers that aren't a device list raise a connection error."""
+    gateway.status["deviceListGet"] = status
+    gateway.body["deviceListGet"] = body
+    with pytest.raises(WoonveiligConnectionError, match=message):
+        await client.async_get_devices()
+
+
+@pytest.mark.parametrize("error", [aiohttp.ClientConnectionError("refused"), TimeoutError()])
+async def test_unreachable(client: WoonveiligClient, gateway: Gateway, error: Exception) -> None:
+    """Network errors and timeouts raise a connection error."""
+    gateway.exception["panelCondGet"] = error
+    with pytest.raises(WoonveiligConnectionError, match="cannot reach"):
+        await client.async_get_condition()
+
+
+async def test_empty_answers(client: WoonveiligClient, gateway: Gateway) -> None:
+    """Empty or odd answers give empty results instead of errors."""
+    for action in ("panelCondGet", "panelStatusGet", "logsGet", "welcomeGet"):
+        gateway.body[action] = ""
+    assert await client.async_get_condition() == {}
+    assert await client.async_get_status() == {}
+    assert await client.async_get_logs() == []
+    assert await client.async_get_info() == {}
+    gateway.body["logsGet"] = '{"logrows": "none"}'
+    assert await client.async_get_logs() == []
+
+
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [(PanelMode.ARM_AWAY, "0"), (PanelMode.ARM_HOME, "1"), (PanelMode.DISARM, "2")],
+)
+async def test_set_mode(
+    client: WoonveiligClient, gateway: Gateway, mode: PanelMode, expected: str
+) -> None:
+    """Arming sends the area and mode; the gateway's answer needn't be JSON."""
+    gateway.body["panelCondPost"] = "OK"
+    await client.async_set_mode(1, mode)
+    (call,) = gateway.calls("panelCondPost")
+    assert call[1].query == {"area": "1", "mode": expected}
+
+
+async def test_set_mode_refused(client: WoonveiligClient, gateway: Gateway) -> None:
+    """A refused command raises."""
+    gateway.status["panelCondPost"] = 500
+    with pytest.raises(WoonveiligConnectionError):
+        await client.async_set_mode(1, PanelMode.ARM_AWAY)
+
+
+def test_basic_auth() -> None:
+    """The header is latin-1 like aiohttp did, and UTF-8 for other characters."""
+    assert basic_auth("admin", "pässword") == "Basic YWRtaW46cORzc3dvcmQ="
+    assert basic_auth("admin", "wachtwoord€") == "Basic YWRtaW46d2FjaHR3b29yZOKCrA=="

@@ -1,0 +1,12 @@
+{
+  "domain": "woonveilig",
+  "name": "Woonveilig / Egardia",
+  "codeowners": ["@lvo12"],
+  "config_flow": true,
+  "documentation": "https://github.com/lvo12/ha-woonveilig",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/lvo12/ha-woonveilig/issues",
+  "requirements": [],
+  "version": "1.1.0"
+}

@@ -1,0 +1,27 @@
+"""Constants for the Woonveilig / Egardia integration."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Final
+
+DOMAIN: Final = "woonveilig"
+MANUFACTURER: Final = "Woonveilig / Egardia"
+GATEWAY_NAME: Final = "Woonveilig"
+
+CONF_SCAN_INTERVAL: Final = "scan_interval"
+DEFAULT_SCAN_INTERVAL: Final = 60
+MIN_SCAN_INTERVAL: Final = 10
+MAX_SCAN_INTERVAL: Final = 3600
+
+# The event log changes rarely; read it every few minutes, or right away when the
+# alarm mode or alarm flag changes.
+LOGS_INTERVAL: Final = timedelta(minutes=5)
+
+# Sensor types in the gateway's device list (field "type").
+TYPE_REMOTE_CONTROLLER: Final = 2
+TYPE_DOOR_CONTACT: Final = 4
+TYPE_MOTION: Final = 9
+TYPE_SMOKE: Final = 11
+TYPE_CO: Final = 13
+TYPE_KEYPAD: Final = 15

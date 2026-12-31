@@ -1,0 +1,16 @@
+{
+  "updates": {
+    "version": "HSGW-MAX 0.0.2.19.10 BG_U-TR-Y-1120_BL-WF.A30.20210722 ",
+    "em_ver": "0.0.2.19.10",
+    "rf_ver": "BG_U-TR-Y-1120_BL-WF.A30.20210722",
+    "rf2_ver": "",
+    "zb_ver": "",
+    "zw_ver": "",
+    "gsm_ver": "",
+    "io_mcu_ver": "",
+    "io_mcu2_ver": "",
+    "publicip": "203.0.113.10",
+    "ip": "192.168.1.50",
+    "mac": "00:1d:94:0a:1b:2c"
+  }
+}

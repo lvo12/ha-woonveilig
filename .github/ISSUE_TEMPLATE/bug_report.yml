@@ -1,0 +1,52 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Never post your gateway password, and check logs for it before you paste them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Integration version
+      description: Settings → Devices & services → Woonveilig / Egardia, or the HACS page.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.4"
+    validations:
+      required: true
+  - type: input
+    id: gateway
+    attributes:
+      label: Gateway model and firmware
+      description: Shown on the gateway's device page in Home Assistant, or on the welcome page of its web interface.
+      placeholder: "HSGW-MAX, firmware 0.0.2.19.10"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: |
+        On the integration's page, open the ⋮ menu and choose *Download diagnostics*, then attach the file.
+        The integration leaves out the password, addresses and the names of your devices and users.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Turn on debug logging on the integration's page, reproduce the problem, turn it off again, and paste the relevant lines.
+      render: text

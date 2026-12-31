@@ -1,0 +1,224 @@
+<p align="center"><img src="docs/brand/icon.svg" width="96" height="96" alt=""></p>
+
+<h1 align="center">Woonveilig / Egardia for Home Assistant</h1>
+
+<p align="center">Arm, disarm and follow your Woonveilig or Egardia alarm in Home Assistant, locally.</p>
+
+<p align="center">
+  <a href="https://github.com/lvo12/ha-woonveilig/releases/latest"><img src="https://img.shields.io/github/v/release/lvo12/ha-woonveilig" alt="Latest release"></a>
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-custom-41BDF5" alt="HACS custom repository"></a>
+  <a href="https://github.com/lvo12/ha-woonveilig/actions/workflows/tests.yml"><img src="https://github.com/lvo12/ha-woonveilig/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
+  <a href="https://github.com/lvo12/ha-woonveilig/actions/workflows/validate.yml"><img src="https://github.com/lvo12/ha-woonveilig/actions/workflows/validate.yml/badge.svg?branch=main" alt="Validate"></a>
+  <img src="https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18BCF2" alt="Home Assistant 2026.3 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/lvo12/ha-woonveilig" alt="License: MIT"></a>
+</p>
+
+<p align="center"><img src="docs/images/dashboard.png" width="860" alt="A Home Assistant dashboard with the Woonveilig alarm panel (disarmed, buttons for arm home and arm away), door, motion, smoke and CO detectors, mains power, the last event, and a smoke detector with a low battery"></p>
+
+The integration talks to the gateway of your alarm system over your own network, the same way
+its web interface does. There is no cloud, no account and no extra hardware.
+
+> **Not an official product.** This project is not made, endorsed or supported by Egardia or
+> Woonveilig. Their names only describe which systems it works with.
+
+## Features
+
+- **Alarm panel:** disarm, arm home and arm away, and see *Triggered* when the alarm goes off.
+  A gateway that uses a second area gets a second panel.
+- **Every wireless device** (door contacts, motion, smoke and CO detectors, keypads, remote
+  controls) becomes a device in Home Assistant, with its state, battery, connection, tamper switch
+  and radio signal strength.
+- **The gateway itself:** mains power, its own battery, tamper, radio interference, and the newest
+  entry of its event log, such as who armed the alarm and from which keypad.
+- Set up from the UI, in English or Dutch. Re-authenticate after a password change, and change the
+  address of the gateway without losing anything.
+- *Download diagnostics* for bug reports, without your password, addresses or device names.
+- Devices you add to the gateway show up without a restart.
+
+| The gateway | A door contact | Setup |
+|---|---|---|
+| <img src="docs/images/gateway-device.png" width="280" alt="The gateway's device page: model HSGW-MAX, firmware, the alarm panel, last event, power, battery, interference and tamper"> | <img src="docs/images/sensor-device.png" width="280" alt="A door contact's device page: open, with battery, connectivity, signal strength 9 and tamper"> | <img src="docs/images/setup.png" width="280" alt="The setup form asking for host, username and password, with help texts"> |
+
+Screenshots use a made-up house.
+
+## Compatibility
+
+Tested with a Woonveilig gateway that reports model **HSGW-MAX** with firmware **0.0.2.19.10**.
+Other gateways with the same local web interface, whose welcome page says *SmartHome Gateway*,
+will probably work too.
+
+The integration needs the gateway's local web interface. Gateways that only offer Egardia's cloud
+portal, which is reportedly the case for the GATE-04, are not supported.
+
+Does it work with your gateway, or almost? Please [open an issue](https://github.com/lvo12/ha-woonveilig/issues/new/choose)
+with its model and firmware, so this list can grow.
+
+You need Home Assistant 2026.3 or later, and the address, user name and password of the gateway's
+web interface. Give the gateway a fixed IP address in your router.
+
+## Installation
+
+### HACS (recommended)
+
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=lvo12&repository=ha-woonveilig&category=integration)
+
+Or by hand:
+
+1. In HACS, open the ⋮ menu and choose *Custom repositories*.
+2. Add `https://github.com/lvo12/ha-woonveilig` with type *Integration*.
+3. Search for *Woonveilig / Egardia*, download it, and restart Home Assistant.
+
+### Manually
+
+Copy `custom_components/woonveilig` from the [latest release](https://github.com/lvo12/ha-woonveilig/releases/latest)
+(`woonveilig.zip`) into the `custom_components` folder of your Home Assistant configuration, and
+restart Home Assistant.
+
+## Setup
+
+[![Open your Home Assistant instance and start setting up the integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=woonveilig)
+
+Or go to *Settings → Devices & services → Add integration* and search for *Woonveilig / Egardia*.
+Enter the gateway's address, user name and password.
+
+Afterwards, on the integration's page:
+
+- **Configure** changes how often Home Assistant reads the gateway (default every 60 seconds,
+  10 to 3600).
+- **Reconfigure** enters a new address for the gateway.
+- When the gateway refuses the stored password, Home Assistant asks for a new one.
+
+## Entities
+
+**The gateway** (device *Woonveilig*):
+
+| Entity | Type | What it shows |
+|---|---|---|
+| Woonveilig | Alarm control panel | Disarmed, armed home, armed away or triggered. With two areas: *Area 1* and *Area 2* |
+| Power | Binary sensor | On while the gateway has mains power |
+| Battery | Binary sensor, diagnostic | On when the gateway's own battery is low |
+| Tamper | Binary sensor, diagnostic | On when the gateway's tamper switch is open |
+| Interference | Binary sensor, diagnostic | On when the gateway detects radio interference |
+| Last event | Sensor, timestamp | Time of the newest event log entry; the attributes say what happened, where, and by whom |
+
+**Every wireless device**, named as in the gateway:
+
+| Entity | Type | What it shows |
+|---|---|---|
+| *(device name)* | Binary sensor | Door open, motion, smoke or CO. Only door contacts and motion, smoke and CO detectors have it |
+| Battery | Binary sensor, diagnostic | On when the battery is low |
+| Connectivity | Binary sensor, diagnostic | Off when the gateway reports the device as out of order |
+| Tamper | Binary sensor, diagnostic | On when the device's cover is open |
+| Signal strength | Sensor, diagnostic | Radio signal from 0 to 9, as the gateway reports it |
+
+The gateway's own wording is kept in attributes, such as `condition` ("Out Of Order"),
+`battery_status` and `rssi_raw` ("Strong, 9").
+
+## Examples
+
+Get a notification on your phone when the alarm goes off:
+
+```yaml
+alias: Alarm went off
+triggers:
+  - trigger: state
+    entity_id: alarm_control_panel.woonveilig
+    to: triggered
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Alarm!
+      message: >-
+        The alarm went off. Last event: {{ state_attr('sensor.woonveilig_last_event', 'action') }}
+        from {{ state_attr('sensor.woonveilig_last_event', 'source') }}.
+      data:
+        push:
+          interruption-level: critical
+```
+
+Warn when a detector's battery runs low:
+
+```yaml
+alias: Alarm device battery low
+triggers:
+  - trigger: state
+    entity_id:
+      - binary_sensor.smoke_detector_hall_battery
+      - binary_sensor.front_door_battery
+    to: "on"
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      message: "{{ trigger.to_state.name }} is low."
+```
+
+## Good to know
+
+- **The integration polls.** It reads the gateway every 60 seconds by default. A door that opens
+  and closes between two reads can be missed; the gateway's event log, shown in *Last event*,
+  still has it. A shorter interval means more requests to the gateway.
+- **Arming has no code in Home Assistant.** Anyone who can use the alarm panel entity can arm and
+  disarm. Use Home Assistant's users and permissions to limit that.
+- **Exit and entry delays** are not shown as *arming* or *pending*. The gateway's timer and
+  countdown are available as attributes of the alarm panel.
+- **Plain HTTP.** The gateway's web interface has no HTTPS, so keep it on a network you trust,
+  such as its own VLAN that only Home Assistant can reach.
+- **It's still your alarm system.** Test your automations, and don't rely on Home Assistant as the
+  only way to notice an alarm.
+
+## Troubleshooting
+
+- **Cannot connect:** check that you can open `http://<gateway address>` in a browser on the same
+  network, and that Home Assistant can reach that address.
+- **Session expired:** the gateway sometimes refuses the first request after a while with
+  *Session expired*. The integration retries once by itself; you only see an error if it keeps
+  happening.
+- **Debug logging:** on the integration's page, choose *Enable debug logging*, reproduce the
+  problem, then disable it again to download the log. Or add this to `configuration.yaml`:
+
+  ```yaml
+  logger:
+    logs:
+      custom_components.woonveilig: debug
+  ```
+
+- **Bug reports:** attach the file from *Download diagnostics* on the integration's page.
+
+## How it works
+
+Every update, the integration reads four pages of the gateway's local web interface:
+`deviceListGet` (the wireless devices), `panelCondGet` (mode and health), `panelStatusGet` (the
+alarm flag) and, every five minutes or when something changes, `logsGet` (the event log). At
+setup it also reads `welcomeGet` for the model, firmware and MAC address. Arming and disarming use
+`panelCondPost`, the same request the gateway's own web page sends. Nothing leaves your network.
+
+## Nederlands
+
+Met deze integratie bedien en volg je je Woonveilig- of Egardia-alarm in Home Assistant, lokaal
+via je eigen netwerk, zonder cloud of account. Je kunt het alarm in- en uitschakelen (thuis of
+volledig), je ziet het als het alarm afgaat, en elke sensor wordt een apparaat met status,
+batterij, verbinding, sabotage en signaalsterkte. Van de gateway zelf zie je netstroom, batterij,
+storing en de laatste gebeurtenis uit het logboek, bijvoorbeeld wie het alarm met welk bedienpaneel
+heeft ingeschakeld.
+
+Installeren gaat via HACS: voeg `https://github.com/lvo12/ha-woonveilig` toe als *custom repository*
+van het type *Integration*, download *Woonveilig / Egardia* en herstart Home Assistant. Kies daarna
+*Instellingen → Apparaten & diensten → Integratie toevoegen* en vul het adres, de gebruikersnaam en
+het wachtwoord van de webinterface van je gateway in. De integratie is in het Nederlands en het
+Engels; welke taal je ziet, volgt de taal van Home Assistant.
+
+Getest met een gateway die zich meldt als HSGW-MAX met firmware 0.0.2.19.10. Werkt hij met jouw
+gateway, of bijna? Laat het weten in een [issue](https://github.com/lvo12/ha-woonveilig/issues/new/choose).
+Dit is geen officieel product van Egardia of Woonveilig.
+
+## Contributing
+
+Bug reports, reports about other gateway models, translations and pull requests are welcome; see
+[CONTRIBUTING.md](CONTRIBUTING.md). Questions go to
+[Discussions](https://github.com/lvo12/ha-woonveilig/discussions/categories/q-a). Report security
+problems privately, as described in [SECURITY.md](SECURITY.md). Everyone who takes part follows the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## License
+
+[MIT](LICENSE).

@@ -1,0 +1,62 @@
+[project]
+name = "ha-woonveilig"
+version = "1.1.0"
+description = "Home Assistant integration for Woonveilig / Egardia alarm systems"
+license = "MIT"
+requires-python = ">=3.13"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+    "ASYNC", # async pitfalls
+    "B",     # bugbear
+    "C4",    # comprehensions
+    "D",     # docstrings
+    "E",     # pycodestyle
+    "F",     # pyflakes
+    "I",     # import order
+    "PIE",
+    "PL",    # pylint
+    "PT",    # pytest style
+    "RET",
+    "RUF",
+    "SIM",
+    "UP",    # modern syntax
+    "W",
+]
+ignore = [
+    "D202",    # blank line after a function docstring
+    "D203",    # conflicts with D211
+    "D213",    # conflicts with D212
+    "PLR0913", # Home Assistant callbacks take many arguments
+    "PLR2004", # magic numbers are fine in tests and protocol code
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D103", "PLR0915"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components.woonveilig"]
+known-third-party = ["homeassistant", "pytest_homeassistant_custom_component"]
+combine-as-imports = true
+split-on-trailing-comma = false
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:josepy.*"]
+
+[tool.coverage.run]
+source = ["custom_components/woonveilig"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 95
