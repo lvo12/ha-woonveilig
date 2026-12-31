@@ -1,0 +1,204 @@
+{
+  "logrows": [
+    {
+      "log_time": "2026/12/04 20:48:09",
+      "area": "1",
+      "mode": "Disarm",
+      "action": "Mode Changed",
+      "user": "",
+      "source": "Zone8(Keypad back door)",
+      "device_type": "Keypad",
+      "msg": "Success"
+    },
+    {
+      "log_time": "2026/12/04 17:09:28",
+      "area": "1",
+      "mode": "Disarm",
+      "action": "Mode Changed",
+      "user": "",
+      "source": "XML Command",
+      "device_type": "Panel",
+      "msg": "Success"
+    },
+    {
+      "log_time": "2026/12/04 16:49:24",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Timeout",
+      "user": "",
+      "source": "Entry Timer 1",
+      "device_type": "",
+      "msg": "Entry Timeout"
+    },
+    {
+      "log_time": "2026/12/04 16:49:24",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Response",
+      "user": "",
+      "source": "Zone6(Motion living room",
+      "device_type": "IR",
+      "msg": "Follow"
+    },
+    {
+      "log_time": "2026/12/04 16:48:53",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Response",
+      "user": "",
+      "source": "Zone6(Motion living room",
+      "device_type": "IR",
+      "msg": "Start Entry 1"
+    },
+    {
+      "log_time": "2026/12/04 16:10:01",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Mode Changed",
+      "user": "",
+      "source": "Exit Timer",
+      "device_type": "",
+      "msg": "Success"
+    },
+    {
+      "log_time": "2026/12/04 16:09:30",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Mode Changed With Fault",
+      "user": "User2(user2)",
+      "source": "Zone8(Keypad back door)",
+      "device_type": "Keypad",
+      "msg": "Area1Zone3(Front door) DC Opened"
+    },
+    {
+      "log_time": "2026/11/24 03:05:34",
+      "area": "",
+      "mode": "",
+      "action": "System Fault",
+      "user": "",
+      "source": "Panel",
+      "device_type": "",
+      "msg": "Restore"
+    },
+    {
+      "log_time": "2026/11/24 03:03:34",
+      "area": "",
+      "mode": "",
+      "action": "System Fault",
+      "user": "",
+      "source": "Panel",
+      "device_type": "",
+      "msg": "Network Cable Unplugged"
+    },
+    {
+      "log_time": "2026/09/27 10:59:40",
+      "area": "1",
+      "mode": "Disarm",
+      "action": "Mode Changed",
+      "user": "",
+      "source": "XML Command",
+      "device_type": "Panel",
+      "msg": "Success"
+    },
+    {
+      "log_time": "2026/09/27 10:57:48",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Timeout",
+      "user": "",
+      "source": "Entry Timer 1",
+      "device_type": "",
+      "msg": "Entry Timeout"
+    },
+    {
+      "log_time": "2026/09/27 10:57:48",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Response",
+      "user": "",
+      "source": "Zone6(Motion living room",
+      "device_type": "IR",
+      "msg": "Follow"
+    },
+    {
+      "log_time": "2026/09/27 10:57:17",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Response",
+      "user": "",
+      "source": "Zone6(Motion living room",
+      "device_type": "IR",
+      "msg": "Start Entry 1"
+    },
+    {
+      "log_time": "2026/09/27 10:17:18",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Timeout",
+      "user": "",
+      "source": "Entry Timer 1",
+      "device_type": "",
+      "msg": "Entry Timeout"
+    },
+    {
+      "log_time": "2026/09/27 10:17:18",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Response",
+      "user": "",
+      "source": "Zone6(Motion living room",
+      "device_type": "IR",
+      "msg": "Follow"
+    },
+    {
+      "log_time": "2026/09/27 10:16:48",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Response",
+      "user": "",
+      "source": "Zone6(Motion living room",
+      "device_type": "IR",
+      "msg": "Start Entry 1"
+    },
+    {
+      "log_time": "2026/09/27 09:41:44",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Mode Changed",
+      "user": "",
+      "source": "Exit Timer",
+      "device_type": "",
+      "msg": "Success"
+    },
+    {
+      "log_time": "2026/09/27 09:41:13",
+      "area": "1",
+      "mode": "Full Arm",
+      "action": "Mode Changed",
+      "user": "User1(user1)",
+      "source": "Zone8(Keypad back door)",
+      "device_type": "Keypad",
+      "msg": "Success"
+    },
+    {
+      "log_time": "2026/09/09 03:06:01",
+      "area": "",
+      "mode": "",
+      "action": "System Fault",
+      "user": "",
+      "source": "Panel",
+      "device_type": "",
+      "msg": "Restore"
+    },
+    {
+      "log_time": "2026/09/09 03:03:48",
+      "area": "",
+      "mode": "",
+      "action": "System Fault",
+      "user": "",
+      "source": "Panel",
+      "device_type": "",
+      "msg": "Network Cable Unplugged"
+    }
+  ]
+}

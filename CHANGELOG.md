@@ -1,0 +1,29 @@
+# Changelog
+
+## v1.1.0 (2026-12-31)
+
+First public release. Version 1.0 ran privately; an installation of it upgrades in place and keeps
+its entity IDs.
+
+- **Alarm triggered:** the alarm panel now shows *Triggered* when the alarm goes off, read from the
+  gateway's alarm flag. Before, it only knew disarmed, armed home and armed away.
+- **An unknown mode is shown as unknown**, never as disarmed.
+- **Second area:** a gateway with devices in area 2 gets a second alarm panel.
+- **Gateway health:** new entities for mains power, the gateway battery, tamper and radio
+  interference, and a *Last event* sensor with the newest entry of the gateway's event log.
+- **Expired sessions:** the gateway sometimes refuses the first request of a new session with
+  *Session expired*. The integration now retries once instead of failing, and setup no longer
+  reports such a refusal as a wrong password.
+- **Errors are reported:** a failed arm or disarm command now shows an error instead of only
+  logging it, and a gateway that stops answering makes its entities unavailable.
+- **Setup:** the gateway is identified by its MAC address instead of its IP address, so a new
+  address can be entered with *Reconfigure*. A changed password asks for a new login. The update
+  interval moved to the integration's options.
+- **New devices** added to the gateway appear without a restart; devices it no longer lists can be
+  deleted.
+- **Diagnostics:** *Download diagnostics* gives the gateway's answers without the password,
+  addresses, or the names of devices and users.
+- **Translations:** English and Dutch. Entity names follow Home Assistant's language; the old
+  fixed Dutch names are gone, but existing entity IDs stay the same.
+- Own icon, shown in Home Assistant 2026.3 and later.
+- Tests against a simulated gateway, and CI with ruff, pytest, hassfest and the HACS validation.

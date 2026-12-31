@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest something the integration could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: Describe what you want to do in Home Assistant, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: gateway
+    attributes:
+      label: What does your gateway offer for this?
+      description: If you know it, the page or `/action/...` request of the gateway's web interface that shows or does this.

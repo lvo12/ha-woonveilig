@@ -1,0 +1,93 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Je Woonveilig / Egardia-gateway koppelen",
+        "description": "Vul het adres van de gateway in je netwerk in, en de gebruikersnaam en het wachtwoord van de webinterface.",
+        "data": {
+          "host": "Host",
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de gateway, bijvoorbeeld 192.168.1.50. Geef de gateway een vast adres in je router.",
+          "username": "Gebruikersnaam van de webinterface van de gateway.",
+          "password": "Wachtwoord van de webinterface van de gateway."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen op de gateway",
+        "description": "De gateway op {host} weigert de opgeslagen inloggegevens. Vul de huidige gebruikersnaam en het wachtwoord in.",
+        "data": {
+          "username": "Gebruikersnaam",
+          "password": "Wachtwoord"
+        }
+      },
+      "reconfigure": {
+        "title": "Adres van de gateway wijzigen",
+        "description": "Vul het nieuwe adres van de gateway in. Het wordt gecontroleerd met de opgeslagen inloggegevens.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "IP-adres of hostnaam van de gateway."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "De gateway is niet bereikbaar. Controleer het adres en of de gateway aan staat.",
+      "invalid_auth": "De gateway weigert de gebruikersnaam of het wachtwoord.",
+      "unknown": "Onverwachte fout, zie het logboek."
+    },
+    "abort": {
+      "already_configured": "Deze gateway is al ingesteld.",
+      "reauth_successful": "De nieuwe inloggegevens werken.",
+      "reconfigure_successful": "Het nieuwe adres werkt.",
+      "wrong_device": "Dat adres hoort bij een andere gateway."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opties",
+        "data": {
+          "scan_interval": "Verversingsinterval"
+        },
+        "data_description": {
+          "scan_interval": "Hoe vaak Home Assistant de gateway uitleest, in seconden."
+        }
+      }
+    }
+  },
+  "entity": {
+    "alarm_control_panel": {
+      "area": {
+        "name": "Gebied {area}"
+      }
+    },
+    "binary_sensor": {
+      "interference": {
+        "name": "Storing"
+      }
+    },
+    "sensor": {
+      "signal_strength": {
+        "name": "Signaalsterkte"
+      },
+      "last_event": {
+        "name": "Laatste gebeurtenis"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "De gateway is niet uit te lezen: {error}"
+    },
+    "invalid_auth": {
+      "message": "De gateway weigert de gebruikersnaam of het wachtwoord."
+    },
+    "command_failed": {
+      "message": "De gateway heeft de opdracht niet aangenomen: {error}"
+    }
+  }
+}

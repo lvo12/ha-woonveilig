@@ -1,0 +1,93 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your Woonveilig / Egardia gateway",
+        "description": "Enter the address of the gateway on your network and the user name and password of its web interface.",
+        "data": {
+          "host": "Host",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "host": "IP address or host name of the gateway, for example 192.168.1.50. Give the gateway a fixed address in your router.",
+          "username": "User name of the gateway's web interface.",
+          "password": "Password of the gateway's web interface."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in to the gateway again",
+        "description": "The gateway at {host} refused the stored login. Enter the current user name and password.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the gateway address",
+        "description": "Enter the new address of the gateway. The stored login is used to check it.",
+        "data": {
+          "host": "Host"
+        },
+        "data_description": {
+          "host": "IP address or host name of the gateway."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach the gateway. Check the address and that the gateway is on.",
+      "invalid_auth": "The gateway refused the user name or password.",
+      "unknown": "Unexpected error, see the log for details."
+    },
+    "abort": {
+      "already_configured": "This gateway is already set up.",
+      "reauth_successful": "The new login works.",
+      "reconfigure_successful": "The new address works.",
+      "wrong_device": "That address belongs to a different gateway."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "scan_interval": "Update interval"
+        },
+        "data_description": {
+          "scan_interval": "How often Home Assistant reads the gateway, in seconds."
+        }
+      }
+    }
+  },
+  "entity": {
+    "alarm_control_panel": {
+      "area": {
+        "name": "Area {area}"
+      }
+    },
+    "binary_sensor": {
+      "interference": {
+        "name": "Interference"
+      }
+    },
+    "sensor": {
+      "signal_strength": {
+        "name": "Signal strength"
+      },
+      "last_event": {
+        "name": "Last event"
+      }
+    }
+  },
+  "exceptions": {
+    "cannot_connect": {
+      "message": "Cannot read the gateway: {error}"
+    },
+    "invalid_auth": {
+      "message": "The gateway refused the user name or password."
+    },
+    "command_failed": {
+      "message": "The gateway did not accept the command: {error}"
+    }
+  }
+}

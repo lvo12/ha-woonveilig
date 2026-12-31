@@ -1,0 +1,17 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "interference": {
+        "default": "mdi:radio-tower"
+      }
+    },
+    "sensor": {
+      "signal_strength": {
+        "default": "mdi:signal"
+      },
+      "last_event": {
+        "default": "mdi:history"
+      }
+    }
+  }
+}
