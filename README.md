@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="https://github.com/lvo12/ha-woonveilig/releases/latest"><img src="https://img.shields.io/github/v/release/lvo12/ha-woonveilig" alt="Latest release"></a>
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-custom-41BDF5" alt="HACS custom repository"></a>
+  <a href="#installation"><img src="https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5" alt="Home Assistant Marketplace: custom repository"></a>
   <a href="https://github.com/lvo12/ha-woonveilig/actions/workflows/tests.yml"><img src="https://github.com/lvo12/ha-woonveilig/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
   <a href="https://github.com/lvo12/ha-woonveilig/actions/workflows/validate.yml"><img src="https://github.com/lvo12/ha-woonveilig/actions/workflows/validate.yml/badge.svg?branch=main" alt="Validate"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18BCF2" alt="Home Assistant 2026.3 or later">
@@ -47,22 +47,81 @@ Tested with a Woonveilig gateway that reports model **HSGW-MAX** with firmware *
 Other gateways with the same local web interface, whose welcome page says *SmartHome Gateway*,
 will probably work too.
 
-The integration needs the gateway's local web interface. Gateways that only offer Egardia's cloud
-portal, which is reportedly the case for the GATE-04, are not supported.
+The integration needs the gateway's local web interface, which Woonveilig has switched off by
+default since 2024: read [Local access](#local-access) before you install. Gateways that only offer
+Egardia's cloud portal, which is reportedly the case for the GATE-04, are not supported.
+
+Home Assistant also has a built-in [Egardia integration](https://www.home-assistant.io/integrations/egardia/)
+for the older GATE-01 to GATE-03. It is set up in YAML, needs the same local access, and shows the
+arm state and door contacts. This integration is set up from the UI and adds the other detectors,
+the *Triggered* state, the health of every device and the event log.
 
 Does it work with your gateway, or almost? Please [open an issue](https://github.com/lvo12/ha-woonveilig/issues/new/choose)
 with its model and firmware, so this list can grow.
 
-You need Home Assistant 2026.3 or later, and the address, user name and password of the gateway's
-web interface. Give the gateway a fixed IP address in your router.
+You need Home Assistant 2026.3 or later, a gateway with its local web interface switched on, and
+the address, user name and password of that web interface. Give the gateway a fixed IP address in
+your router.
+
+## Local access
+
+The integration reads the same page you get when you open `http://<gateway address>` in a
+browser: the gateway's local web interface. With the firmware update of March 2024, to
+0.0.2.19.10, Woonveilig and Egardia switched that interface off, also on gateways that had it
+before ([home-assistant/core#112636](https://github.com/home-assistant/core/issues/112636)).
+
+**Check:** open `http://<gateway address>` in a browser on your own network. If the browser asks
+for a user name and password, or shows the gateway's welcome page, you're ready. If the page stays
+blank, or the browser says the server sent no data, the interface is switched off.
+
+**Ask for it:** email Woonveilig's customer service at
+[klantenservice@woonveilig.nl](mailto:klantenservice@woonveilig.nl) (Egardia outside the
+Netherlands: the Egardia customer service of your country) and ask them to release the gateway for
+local use. They do this on two conditions, which you accept by replying to their email:
+
+1. They can no longer guarantee the security of the system.
+2. They can no longer give an operational guarantee or full support.
+
+Users report that the interface was back within an hour to a working day after they replied
+([in Dutch](https://github.com/home-assistant/core/issues/112636#issuecomment-2042865770),
+[in German](https://github.com/home-assistant/core/issues/112636#issuecomment-2167451331)), and
+the gateway this integration was tested with was opened the same way. Not everyone got it that
+quickly: in [this forum thread](https://community.home-assistant.io/t/do-not-update-egardia-woonveilig/703731)
+one user needed months and, in the end, a factory reset of the gateway.
+
+An email in Dutch can be as short as this:
+
+> **Onderwerp:** Huiscentrale vrijgeven voor lokaal gebruik
+>
+> Beste klantenservice,
+>
+> Ik wil mijn WoonVeilig-huiscentrale koppelen aan Home Assistant via de lokale webinterface.
+> Willen jullie mijn huiscentrale vrijgeven voor lokaal gebruik? Het e-mailadres van mijn account
+> is …
+>
+> Met vriendelijke groet,
+
+**Firmware updates:** the firmware update button in the Woonveilig app installs new firmware
+without asking for confirmation. Whether a later update switches local access off again is not
+known. If Home Assistant can't reach the gateway after an update, do the check above again.
+
+<!-- ha-marketplace:exclude-start -->
 
 ## Installation
 
-### HACS (recommended)
+### Marketplace (Home Assistant 2026.11 and later)
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=lvo12&repository=ha-woonveilig&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=lvo12&repository=ha-woonveilig&category=integration)
 
 Or by hand:
+
+1. Go to *Settings → Marketplace* and open *Add from link*.
+2. Enter `https://github.com/lvo12/ha-woonveilig` as the *GitHub link*, with type *Integration*,
+   and select *Add*. If the Marketplace isn't connected to GitHub yet, it asks you to connect it
+   first.
+3. Open *Woonveilig / Egardia*, select *Install*, and restart Home Assistant.
+
+### HACS (Home Assistant 2026.3 to 2026.10)
 
 1. In HACS, open the ⋮ menu and choose *Custom repositories*.
 2. Add `https://github.com/lvo12/ha-woonveilig` with type *Integration*.
@@ -74,12 +133,21 @@ Copy `custom_components/woonveilig` from the [latest release](https://github.com
 (`woonveilig.zip`) into the `custom_components` folder of your Home Assistant configuration, and
 restart Home Assistant.
 
+<!-- ha-marketplace:exclude-end -->
+
 ## Setup
 
 [![Open your Home Assistant instance and start setting up the integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=woonveilig)
 
 Or go to *Settings → Devices & services → Add integration* and search for *Woonveilig / Egardia*.
-Enter the gateway's address, user name and password.
+Fill in:
+
+- **Host:** the IP address or host name of the gateway, such as `192.168.1.50`, without
+  `http://`.
+- **Username** and **Password:** the login of the gateway's local web interface, the same one you
+  use in the browser.
+
+Home Assistant checks the login before it saves anything.
 
 Afterwards, on the integration's page:
 
@@ -169,7 +237,9 @@ actions:
 ## Troubleshooting
 
 - **Cannot connect:** check that you can open `http://<gateway address>` in a browser on the same
-  network, and that Home Assistant can reach that address.
+  network, and that Home Assistant can reach that address. If the page stays blank, the gateway's
+  local web interface is switched off; see [Local access](#local-access).
+- **It stopped working after a gateway update:** see the last part of [Local access](#local-access).
 - **Session expired:** the gateway sometimes refuses the first request after a while with
   *Session expired*. The integration retries once by itself; you only see an error if it keeps
   happening.
@@ -192,6 +262,16 @@ alarm flag) and, every five minutes or when something changes, `logsGet` (the ev
 setup it also reads `welcomeGet` for the model, firmware and MAC address. Arming and disarming use
 `panelCondPost`, the same request the gateway's own web page sends. Nothing leaves your network.
 
+## Removal
+
+1. Go to *Settings → Devices & services → Woonveilig / Egardia*, open the ⋮ menu of the gateway
+   and choose *Delete*.
+2. In *Settings → Marketplace* (or in HACS), open *Woonveilig / Egardia*, uninstall it, and
+   restart Home Assistant.
+
+The integration changes nothing on the gateway, so there is nothing to undo there. Local access
+stays on until you ask customer service to switch it off.
+
 ## Nederlands
 
 Met deze integratie bedien en volg je je Woonveilig- of Egardia-alarm in Home Assistant, lokaal
@@ -201,11 +281,21 @@ batterij, verbinding, sabotage en signaalsterkte. Van de gateway zelf zie je net
 storing en de laatste gebeurtenis uit het logboek, bijvoorbeeld wie het alarm met welk bedienpaneel
 heeft ingeschakeld.
 
-Installeren gaat via HACS: voeg `https://github.com/lvo12/ha-woonveilig` toe als *custom repository*
-van het type *Integration*, download *Woonveilig / Egardia* en herstart Home Assistant. Kies daarna
+**Eerst lokale toegang.** De integratie gebruikt de lokale webinterface van de huiscentrale. Sinds
+de firmware-update van maart 2024 zet WoonVeilig die uit. Blijft `http://<adres van de huiscentrale>`
+in je browser leeg, mail dan [klantenservice@woonveilig.nl](mailto:klantenservice@woonveilig.nl)
+met het verzoek je huiscentrale vrij te geven voor lokaal gebruik. Dat doen ze als je akkoord gaat
+met twee voorwaarden: ze kunnen de systeemveiligheid niet meer garanderen, en geen werkingsgarantie
+en volledige ondersteuning meer geven. Onder [Local access](#local-access) staan een voorbeeldmail
+en links naar ervaringen van anderen.
+
+**Installeren** gaat via de Marketplace (Home Assistant 2026.11 en nieuwer): kies *Instellingen →
+Marketplace → Via link toevoegen*, vul `https://github.com/lvo12/ha-woonveilig` in als GitHub-link
+met type *Integration*, open daarna *Woonveilig / Egardia*, kies *Installeren* en herstart Home
+Assistant. Op 2026.3 tot en met 2026.10 voeg je hem in HACS toe als *custom repository*. Kies daarna
 *Instellingen → Apparaten & diensten → Integratie toevoegen* en vul het adres, de gebruikersnaam en
-het wachtwoord van de webinterface van je gateway in. De integratie is in het Nederlands en het
-Engels; welke taal je ziet, volgt de taal van Home Assistant.
+het wachtwoord van de webinterface van je huiscentrale in. De integratie is in het Nederlands en
+het Engels; welke taal je ziet, volgt de taal van Home Assistant.
 
 Getest met een gateway die zich meldt als HSGW-MAX met firmware 0.0.2.19.10. Werkt hij met jouw
 gateway, of bijna? Laat het weten in een [issue](https://github.com/lvo12/ha-woonveilig/issues/new/choose).
