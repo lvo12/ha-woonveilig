@@ -105,6 +105,8 @@ async def async_setup_entry(
     async_add_entities(
         WoonveiligGatewayBinarySensor(coordinator, description) for description in GATEWAY_SENSORS
     )
+    if coordinator.data.faults is not None:
+        async_add_entities([WoonveiligFaultsBinarySensor(coordinator)])
 
     def device_entities(device_id: str, device: dict[str, Any]) -> list[BinarySensorEntity]:
         entities: list[BinarySensorEntity] = [
@@ -144,6 +146,35 @@ class WoonveiligGatewayBinarySensor(WoonveiligGatewayEntity, BinarySensorEntity)
         if self.entity_description.attributes_fn is None:
             return None
         return self.entity_description.attributes_fn(self.coordinator.data.condition)
+
+
+class WoonveiligFaultsBinarySensor(WoonveiligGatewayEntity, BinarySensorEntity):
+    """On while the gateway's own fault list has entries, such as a low battery."""
+
+    _attr_translation_key = "faults"
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: WoonveiligCoordinator) -> None:
+        """Initialize the sensor."""
+        super().__init__(coordinator)
+        self._attr_unique_id = f"{coordinator.config_entry.entry_id}_faults"
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return whether the gateway reports a fault."""
+        faults = self.coordinator.data.faults
+        return None if faults is None else bool(faults)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the faults in the gateway's own words."""
+        return {
+            "faults": [
+                str(fault.get("reason") or "").strip()
+                for fault in self.coordinator.data.faults or []
+            ]
+        }
 
 
 class WoonveiligDeviceBinarySensor(WoonveiligDeviceEntity, BinarySensorEntity):

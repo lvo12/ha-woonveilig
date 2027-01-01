@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -11,6 +13,7 @@ from custom_components.woonveilig.api import (
     PanelMode,
     WoonveiligAuthError,
     WoonveiligClient,
+    WoonveiligCommandRejectedError,
     WoonveiligConnectionError,
     WoonveiligLocalAccessError,
     basic_auth,
@@ -156,3 +159,37 @@ def test_basic_auth() -> None:
     """The header is latin-1 like aiohttp did, and UTF-8 for other characters."""
     assert basic_auth("admin", "pässword") == "Basic YWRtaW46cORzc3dvcmQ="
     assert basic_auth("admin", "wachtwoord€") == "Basic YWRtaW46d2FjaHR3b29yZOKCrA=="
+
+
+@pytest.mark.parametrize(
+    ("body", "reason"),
+    [
+        ('{"result" : 0, "message" : "Area1Zone3(Front door) DC Opened"}', "Zone3(Front door)"),
+        ('{"result" : "0"}', "result 0"),
+        ('{"result" : -1, "message" : " "}', "result -1"),
+    ],
+)
+async def test_set_mode_rejected(
+    client: WoonveiligClient, gateway: Gateway, body: str, reason: str
+) -> None:
+    """A refused command raises with the gateway's reason."""
+    gateway.body["panelCondPost"] = body
+    with pytest.raises(WoonveiligCommandRejectedError, match=re.escape(reason)):
+        await client.async_set_mode(1, PanelMode.ARM_AWAY)
+
+
+@pytest.mark.parametrize("body", ['{"result" : 1}', '{"result" : "x"}', "[1]", '{"ok": true}'])
+async def test_set_mode_accepted(client: WoonveiligClient, gateway: Gateway, body: str) -> None:
+    """Only a result of zero or less is a refusal; other answers are accepted."""
+    gateway.body["panelCondPost"] = body
+    await client.async_set_mode(1, PanelMode.ARM_AWAY)
+
+
+async def test_faults(client: WoonveiligClient, gateway: Gateway) -> None:
+    """The fault list is read; rows that aren't objects are skipped; no list is an error."""
+    assert await client.async_get_faults() == []
+    gateway.answers["panelFaultGet"] = {"faultrows": [{"id": "1", "reason": "AC"}, "x"]}
+    assert await client.async_get_faults() == [{"id": "1", "reason": "AC"}]
+    gateway.answers["panelFaultGet"] = {"result": 1}
+    with pytest.raises(WoonveiligConnectionError, match="no fault list"):
+        await client.async_get_faults()

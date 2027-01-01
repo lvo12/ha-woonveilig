@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.4.0 (2027-01-01)
+
+- **The gateway's reason for a refused command.** When the gateway refuses to arm, for example
+  because a door is open, the error now shows its own reason instead of a general message.
+- **Who armed or disarmed:** the alarm panel's *changed_by* now says who armed or disarmed it
+  last, from the gateway's event log: the panel user, the keypad or remote, or *Web*.
+- **Faults:** a new diagnostic sensor is on while the gateway's own fault list has entries, with
+  the faults in its *faults* attribute. It is read with the event log: every five minutes, and at
+  once when the mode, the alarm or the gateway's health changes.
+- Diagnostics include the fault list, without the fault texts, as these can name a device.
+
 ## v1.3.0 (2027-01-01)
 
 - **Arming and disarming only on tested gateway models.** Gateway types number the alarm modes

@@ -31,8 +31,8 @@ async def test_entities_per_device(
     entities = er.async_entries_for_config_entry(entity_registry, setup_entry.entry_id)
     by_unique_id = {entity.unique_id: entity for entity in entities}
     # 14 devices x (battery, connectivity, tamper, signal) + 11 state sensors
-    # (1 door, 4 motion, 5 smoke, 1 CO) + 4 gateway sensors + last event + 1 panel.
-    assert len(entities) == 14 * 4 + 11 + 4 + 1 + 1
+    # (1 door, 4 motion, 5 smoke, 1 CO) + 4 gateway sensors + faults + last event + 1 panel.
+    assert len(entities) == 14 * 4 + 11 + 4 + 1 + 1 + 1
     assert by_unique_id["RF:0a1b2c03_battery"].entity_category is EntityCategory.DIAGNOSTIC
     assert "RF:0a1b2c02_state" not in by_unique_id  # a keypad has no state of its own
     assert "RF:0a1b2c03_state" in by_unique_id
@@ -135,3 +135,56 @@ def test_parse_rssi(value: str | None, expected: int | None) -> None:
 def test_parse_log_time_invalid(value: str | None) -> None:
     """Unreadable log times give no timestamp."""
     assert parse_log_time(value) is None
+
+
+async def test_faults(
+    hass: HomeAssistant,
+    gateway: Gateway,
+    setup_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The gateway's fault list: off when empty, on with the faults in its own words."""
+    state = hass.states.get("binary_sensor.woonveilig_faults")
+    assert state.state == "off"
+    assert state.attributes["faults"] == []
+    assert state.attributes["device_class"] == "problem"
+
+    gateway.answers["panelFaultGet"]["faultrows"] = [
+        {"id": "3", "reason": " Low battery in panel ", "clear": 0}
+    ]
+    await refresh(hass, freezer)
+    state = hass.states.get("binary_sensor.woonveilig_faults")
+    assert state.state == "on"
+    assert state.attributes["faults"] == ["Low battery in panel"]
+
+    # A fault list that can't be read keeps the last one.
+    gateway.status["panelFaultGet"] = 500
+    await refresh(hass, freezer)
+    assert hass.states.get("binary_sensor.woonveilig_faults").state == "on"
+
+
+async def test_faults_read_when_health_changes(
+    hass: HomeAssistant,
+    gateway: Gateway,
+    setup_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A change in the gateway's health reads the fault list at once, not after minutes."""
+    before = len(gateway.calls("panelFaultGet"))
+    gateway.answers["panelCondGet"]["updates"]["battery_ok"] = "0"
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert len(gateway.calls("panelFaultGet")) == before + 1
+
+
+async def test_no_fault_list(
+    hass: HomeAssistant, gateway: Gateway, mock_entry: MockConfigEntry
+) -> None:
+    """A gateway without a fault list gets no faults sensor."""
+    gateway.status["panelFaultGet"] = 404
+    mock_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.woonveilig_faults") is None
+    assert hass.states.get("binary_sensor.woonveilig_power").state == "on"

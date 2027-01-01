@@ -32,6 +32,7 @@ ENDPOINTS = {
     "panelStatusGet": "panel_status.json",
     "logsGet": "logs.json",
     "welcomeGet": "welcome.json",
+    "panelFaultGet": "faults.json",
 }
 
 

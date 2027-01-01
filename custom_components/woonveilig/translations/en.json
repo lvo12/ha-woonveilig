@@ -69,6 +69,9 @@
     "binary_sensor": {
       "interference": {
         "name": "Interference"
+      },
+      "faults": {
+        "name": "Faults"
       }
     },
     "sensor": {
@@ -104,6 +107,9 @@
     },
     "command_not_followed": {
       "message": "The gateway didn't switch to {requested}; it reports {actual}. A door or window may be open, or the gateway refused the command."
+    },
+    "command_rejected": {
+      "message": "The gateway refused the command: {reason}"
     }
   },
   "issues": {

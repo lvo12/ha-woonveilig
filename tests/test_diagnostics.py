@@ -26,4 +26,5 @@ async def test_diagnostics_hide_private_data(
     assert diagnostics["devices"][0]["type_f"] == "Smoke Detector"
     assert diagnostics["condition"]["mode_a1"] == "Disarm"
     assert diagnostics["logs"][0]["action"] == "Mode Changed"
+    assert diagnostics["faults"] == []
     assert diagnostics["last_update_success"] is True

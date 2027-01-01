@@ -21,6 +21,7 @@ TO_REDACT = {
     "msg",
     "name",
     "publicip",
+    "reason",
     "source",
     "title",
     "unique_id",
@@ -41,5 +42,7 @@ async def async_get_config_entry_diagnostics(
         "condition": data.condition,
         "status": data.status,
         "logs": async_redact_data(data.logs, TO_REDACT),
+        # A fault's reason can name a device, so only its id and state are kept.
+        "faults": None if data.faults is None else async_redact_data(data.faults, TO_REDACT),
         "last_update_success": coordinator.last_update_success,
     }
