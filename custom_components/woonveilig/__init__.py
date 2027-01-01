@@ -11,7 +11,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import WoonveiligClient
 from .const import CONF_SCAN_INTERVAL, DOMAIN
-from .coordinator import WoonveiligConfigEntry, WoonveiligCoordinator, local_access_issue_id
+from .coordinator import WoonveiligConfigEntry, WoonveiligCoordinator, issue_ids
 from .entity import gateway_device_fields
 
 _LOGGER = logging.getLogger(__name__)
@@ -57,14 +57,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -> bool:
-    """Unload a gateway."""
-    ir.async_delete_issue(hass, DOMAIN, local_access_issue_id(entry.entry_id))
+    """Unload a gateway; reloading also switches commands on again after a mismatch."""
+    for issue_id in issue_ids(entry.entry_id):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -> None:
-    """Forget the repair issue of a removed gateway, also one that never loaded."""
-    ir.async_delete_issue(hass, DOMAIN, local_access_issue_id(entry.entry_id))
+    """Forget the repair issues of a removed gateway, also one that never loaded."""
+    for issue_id in issue_ids(entry.entry_id):
+        ir.async_delete_issue(hass, DOMAIN, issue_id)
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -> bool:

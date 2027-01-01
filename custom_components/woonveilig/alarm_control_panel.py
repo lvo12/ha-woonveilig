@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from typing import Any
 
 from homeassistant.components.alarm_control_panel import (
@@ -10,15 +12,25 @@ from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelState,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import const
 from .api import PanelMode, WoonveiligError
 from .const import DOMAIN
 from .coordinator import WoonveiligConfigEntry, WoonveiligCoordinator
 from .entity import WoonveiligGatewayEntity
 
+_LOGGER = logging.getLogger(__name__)
+
 PARALLEL_UPDATES = 1
+
+# The state each command should lead to, and its name in the gateway's event log.
+EXPECTED: dict[PanelMode, tuple[AlarmControlPanelState, str]] = {
+    PanelMode.DISARM: (AlarmControlPanelState.DISARMED, "Disarm"),
+    PanelMode.ARM_AWAY: (AlarmControlPanelState.ARMED_AWAY, "Full Arm"),
+    PanelMode.ARM_HOME: (AlarmControlPanelState.ARMED_HOME, "Home Arm"),
+}
 
 
 def mode_to_state(mode: Any) -> AlarmControlPanelState | None:
@@ -62,9 +74,6 @@ async def async_setup_entry(
 class WoonveiligAlarmPanel(WoonveiligGatewayEntity, AlarmControlPanelEntity):
     """Arm, disarm and follow one area of the gateway."""
 
-    _attr_supported_features = (
-        AlarmControlPanelEntityFeature.ARM_AWAY | AlarmControlPanelEntityFeature.ARM_HOME
-    )
     _attr_code_arm_required = False
 
     def __init__(self, coordinator: WoonveiligCoordinator, area: int, *, named: bool) -> None:
@@ -81,6 +90,13 @@ class WoonveiligAlarmPanel(WoonveiligGatewayEntity, AlarmControlPanelEntity):
             self._attr_translation_placeholders = {"area": str(area)}
         else:
             self._attr_name = None
+
+    @property
+    def supported_features(self) -> AlarmControlPanelEntityFeature:
+        """Offer arming only on a gateway model whose mode numbers were tested."""
+        if self.coordinator.model_tested:
+            return AlarmControlPanelEntityFeature.ARM_AWAY | AlarmControlPanelEntityFeature.ARM_HOME
+        return AlarmControlPanelEntityFeature(0)
 
     @property
     def alarm_state(self) -> AlarmControlPanelState | None:
@@ -106,16 +122,82 @@ class WoonveiligAlarmPanel(WoonveiligGatewayEntity, AlarmControlPanelEntity):
             "countdown": status.get("countdown"),
         }
 
+    async def _async_read_condition(self) -> tuple[dict[str, Any], str | None]:
+        """Read the panel condition, and the area's mode as the gateway names it."""
+        condition = await self.coordinator.client.async_get_condition()
+        mode = condition.get(f"mode_a{self._area}")
+        return condition, mode.strip() if isinstance(mode, str) and mode.strip() else None
+
+    async def _async_read_back(
+        self, before: AlarmControlPanelState | None
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        """Read the condition until the mode is another than before the command.
+
+        Returns the last condition and mode read, or None when none could be read.
+        """
+        condition: dict[str, Any] | None = None
+        mode = None
+        for attempt in range(const.CONFIRM_ATTEMPTS):
+            if attempt:
+                await asyncio.sleep(const.CONFIRM_INTERVAL)
+            try:
+                condition, mode = await self._async_read_condition()
+            except WoonveiligError as err:
+                _LOGGER.debug("Reading the mode back failed: %s", err)
+                continue
+            if mode_to_state(mode) not in (None, before):
+                break
+        return condition, mode
+
     async def _async_set_mode(self, mode: PanelMode) -> None:
+        """Send a command and check that the gateway followed it."""
+        coordinator = self.coordinator
+        if not coordinator.model_tested:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="untested_model",
+                translation_placeholders={"model": coordinator.model or "?"},
+            )
+        if coordinator.commands_locked:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="commands_locked"
+            )
+        wanted, requested = EXPECTED[mode]
         try:
-            await self.coordinator.client.async_set_mode(self._area, mode)
+            before = mode_to_state((await self._async_read_condition())[1])
+            await coordinator.client.async_set_mode(self._area, mode)
         except WoonveiligError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key="command_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
-        await self.coordinator.async_request_refresh()
+        try:
+            # Asked for the mode it is already in: the first read confirms it.
+            condition, actual = await self._async_read_back(None if before == wanted else before)
+            if condition is not None:
+                # Show the new mode now; a refresh within ten seconds of the last one waits.
+                coordinator.async_set_condition(condition)
+        finally:
+            await coordinator.async_request_refresh()
+        state = mode_to_state(actual)
+        if state == wanted:
+            return
+        placeholders = {"requested": requested, "actual": actual or "?"}
+        if state is not None and state != before:
+            # The gateway did something else than asked: the mode numbers don't fit this
+            # gateway. Stop before another command makes it worse.
+            coordinator.lock_commands(requested, placeholders["actual"])
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_mismatch",
+                translation_placeholders=placeholders,
+            )
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="command_not_followed",
+            translation_placeholders=placeholders,
+        )
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
         """Disarm the area."""

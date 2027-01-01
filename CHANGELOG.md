@@ -1,5 +1,18 @@
 # Changelog
 
+## v1.3.0 (2027-01-01)
+
+- **Arming and disarming only on tested gateway models.** Gateway types number the alarm modes
+  differently, and a wrong number arms or disarms the alarm the wrong way. Home Assistant now arms
+  and disarms only gateway models that were tested on a real alarm: for now the HSGW-MAX. Another
+  model, or a gateway that doesn't report its model, still shows the state, the sensors and the
+  event log; the arm buttons are gone and a repair issue asks to report the model.
+- **Every command is checked.** After arming or disarming, the integration reads the mode back
+  from the gateway. If the gateway stays in its mode, for example because a door is open, you get
+  an error. If it goes to another mode than asked, you get an error and a repair issue, and arming
+  and disarming from Home Assistant stay off until the integration is reloaded, so an automation
+  can't make it worse.
+
 ## v1.2.1 (2027-01-01)
 
 - **Fixed: arm and disarm sent the wrong mode.** *Arm home* armed the alarm fully, *Disarm*

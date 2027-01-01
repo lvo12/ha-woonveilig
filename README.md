@@ -49,6 +49,11 @@ Tested with a Woonveilig gateway that reports model **HSGW-MAX** with firmware *
 Other gateways with the same local web interface, whose welcome page says *SmartHome Gateway*,
 will probably work too.
 
+**Arming and disarming** work only on models that were tested on a real alarm: for now the
+HSGW-MAX. Gateway types number the alarm modes differently, and a wrong number arms or disarms the
+alarm the wrong way; versions before 1.2.1 did exactly that. On another model you still see the
+state of the alarm, the sensors and the event log, and a repair issue asks you to report the model.
+
 The integration needs the gateway's local web interface, which Woonveilig has switched off by
 default since 2024: read [Local access](#local-access) before you install. Gateways that only offer
 Egardia's cloud portal, which is reportedly the case for the GATE-04, are not supported.
@@ -250,6 +255,10 @@ actions:
   still has it. A shorter interval means more requests to the gateway.
 - **Arming has no code in Home Assistant.** Anyone who can use the alarm panel entity can arm and
   disarm. Use Home Assistant's users and permissions to limit that.
+- **Every command is checked.** After arming or disarming, the integration reads the mode back.
+  If the gateway stays in its mode, for example because a door is open, you get an error. If it
+  goes to another mode than asked, arming and disarming from Home Assistant stay off until you
+  reload the integration, and a repair issue tells you to check the alarm.
 - **Exit and entry delays** are not shown as *arming* or *pending*. The gateway's timer and
   countdown are available as attributes of the alarm panel.
 - **Plain HTTP.** The gateway's web interface has no HTTPS, so keep it on a network you trust,
@@ -324,8 +333,9 @@ het Engels; welke taal je ziet, volgt de taal van Home Assistant.
 Voor een melding op je telefoon als het alarm afgaat is er een blueprint, zie
 [Examples](#examples). De titel en de tekst van de melding kun je in het Nederlands zetten.
 
-Getest met een gateway die zich meldt als HSGW-MAX met firmware 0.0.2.19.10. Werkt hij met jouw
-gateway, of bijna? Laat het weten in een [issue](https://github.com/lvo12/ha-woonveilig/issues/new/choose).
+Getest met een gateway die zich meldt als HSGW-MAX met firmware 0.0.2.19.10. In- en uitschakelen
+vanuit Home Assistant werkt alleen op geteste modellen, omdat gateways de alarmstanden verschillend
+nummeren; na elke opdracht leest de integratie de stand terug. Werkt hij met jouw gateway, of bijna? Laat het weten in een [issue](https://github.com/lvo12/ha-woonveilig/issues/new/choose).
 Dit is geen officieel product van Egardia of Woonveilig.
 
 ## Contributing

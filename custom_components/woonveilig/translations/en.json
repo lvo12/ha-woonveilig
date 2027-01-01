@@ -92,12 +92,32 @@
     },
     "local_access_closed": {
       "message": "The gateway at {host} refuses connections to its web interface, or closes them without answering. Its local web interface is probably switched off."
+    },
+    "untested_model": {
+      "message": "Arming and disarming from Home Assistant are off for this gateway model ({model}), because it hasn't been tested with this integration. Use the keypad or the app."
+    },
+    "commands_locked": {
+      "message": "Arming and disarming from Home Assistant are off, because the gateway didn't follow an earlier command. Check the alarm with the keypad or the app, and see the repair issue."
+    },
+    "command_mismatch": {
+      "message": "The gateway went to {actual} instead of {requested}. Check the alarm with the keypad or the app now. Arming and disarming from Home Assistant are off until the integration is reloaded."
+    },
+    "command_not_followed": {
+      "message": "The gateway didn't switch to {requested}; it reports {actual}. A door or window may be open, or the gateway refused the command."
     }
   },
   "issues": {
     "local_access_closed": {
       "title": "The local web interface of the Woonveilig gateway is switched off",
       "description": "The gateway at {host} refuses connections to its web interface, or closes them without answering. Until it answers again, Home Assistant can't show or change the state of the alarm.\n\nWoonveilig switches the local web interface off by default, and a firmware update may switch it off again. Ask Woonveilig's customer service to release the gateway for local use; the [documentation]({docs_url}) explains how.\n\nThis message goes away by itself once the gateway answers again."
+    },
+    "untested_model": {
+      "title": "Arming and disarming are off for this Woonveilig gateway model",
+      "description": "The gateway at {host} reports model **{model}**. Gateway types number the alarm modes differently, and a wrong number arms or disarms the alarm the wrong way. That's why Home Assistant only arms and disarms gateway models that have been tested with this integration. You still see the state of the alarm, the sensors and the event log.\n\nWould you like your model added? Please open an [issue]({issue_url}) and attach the file from *Download diagnostics*."
+    },
+    "command_mismatch": {
+      "title": "The Woonveilig gateway didn't follow a command",
+      "description": "Home Assistant asked the gateway at {host} for **{requested}**, and it went to **{actual}**. Check the alarm with the keypad or the app now.\n\nTo prevent more wrong commands, arming and disarming from Home Assistant are off until you reload the integration or restart Home Assistant. Please open an [issue]({issue_url}) and attach the file from *Download diagnostics*."
     }
   }
 }
