@@ -17,6 +17,11 @@
       "groupSlug": "non-major",
       "automerge": true,
       "platformAutomerge": false
+    },
+    {
+      "description": "CI tests with the Python version of Home Assistant (3.14 in 2026). Raise it by hand when Home Assistant moves on: the test plugin and its wheels follow Home Assistant",
+      "matchDepNames": ["python"],
+      "allowedVersions": "<3.15"
     }
   ]
 }

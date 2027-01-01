@@ -1,6 +1,7 @@
 {
   "domain": "woonveilig",
   "name": "Woonveilig / Egardia",
+  "categories": ["security_safety.alarm_systems"],
   "codeowners": ["@lvo12"],
   "config_flow": true,
   "documentation": "https://github.com/lvo12/ha-woonveilig",
