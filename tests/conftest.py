@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 import copy
+import errno
 import json
 from pathlib import Path
 import re
+from types import SimpleNamespace
 from typing import Any
 
+import aiohttp
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
@@ -54,7 +57,8 @@ class Gateway:
         self.status: dict[str, int] = {}
         self.body: dict[str, str] = {}
         self.session_expired: dict[str, int] = {}
-        self.exception: dict[str, Exception] = {}
+        # An exception raised on every request, or a list of exceptions raised once each.
+        self.exception: dict[str, Exception | list[Exception]] = {}
         for action in [*ENDPOINTS, "panelCondPost"]:
             # Answer on any host, so tests can change the gateway address.
             url = re.compile(rf"^http://[^/]+/action/{action}(\?.*)?$")
@@ -66,8 +70,11 @@ class Gateway:
                 AiohttpClientMockResponse,
             )
 
-            if action in self.exception:
-                raise self.exception[action]
+            error = self.exception.get(action)
+            if isinstance(error, list):
+                error = error.pop(0) if error else None
+            if error is not None:
+                raise error
             if self.session_expired.get(action, 0) > 0:
                 self.session_expired[action] -= 1
                 return AiohttpClientMockResponse(
@@ -93,6 +100,20 @@ class Gateway:
     def device(self, zone: int) -> dict[str, Any]:
         """Return the device list entry of a zone, to change it."""
         return next(d for d in self.answers["deviceListGet"]["senrows"] if d["zone"] == zone)
+
+
+def refused() -> aiohttp.ClientConnectorError:
+    """Return the error aiohttp raises when the gateway refuses the connection."""
+    key = SimpleNamespace(host=HOST, port=80, ssl=True, is_ssl=False)
+    return aiohttp.ClientConnectorError(
+        key, ConnectionRefusedError(errno.ECONNREFUSED, f"Connect call failed ('{HOST}', 80)")
+    )
+
+
+def unreachable() -> aiohttp.ClientConnectorError:
+    """Return the error aiohttp raises when there is no route to the gateway."""
+    key = SimpleNamespace(host=HOST, port=80, ssl=True, is_ssl=False)
+    return aiohttp.ClientConnectorError(key, OSError(errno.EHOSTUNREACH, "No route to host"))
 
 
 @pytest.fixture

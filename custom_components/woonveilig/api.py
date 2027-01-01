@@ -4,6 +4,11 @@ The gateway serves JSON under ``http://<host>/action/<name>`` with HTTP basic
 authentication. It also keeps a session per client: the first request after a while
 can be refused with ``401 Access Denied: Session expired!``, after which the next
 request is accepted. The client retries such a request once.
+
+Since firmware 0.0.2.19.10 (March 2024) Woonveilig switches the local web interface
+off until the owner asks customer service to switch it on. Such a gateway refuses the
+connection, or accepts it and closes it without an answer ("empty reply"). The client
+reports both as ``WoonveiligLocalAccessError``.
 """
 
 from __future__ import annotations
@@ -41,8 +46,21 @@ class WoonveiligConnectionError(WoonveiligError):
     """The gateway could not be reached or gave an unexpected answer."""
 
 
+class WoonveiligLocalAccessError(WoonveiligConnectionError):
+    """The gateway refuses or drops connections: its local web interface is switched off."""
+
+
 class WoonveiligAuthError(WoonveiligError):
     """The gateway refused the user name or password."""
+
+
+def _refused(err: aiohttp.ClientConnectorError) -> bool:
+    """Return True if the host answered the connection attempt with a refusal.
+
+    Python turns an OSError with errno ECONNREFUSED into ConnectionRefusedError, also
+    when aiohttp combines the attempts at several addresses of a host name.
+    """
+    return isinstance(err.os_error, ConnectionRefusedError)
 
 
 class PanelMode(IntEnum):
@@ -71,7 +89,8 @@ class WoonveiligClient:
     async def _request(self, action: str, params: dict[str, Any] | None = None) -> str:
         """Call ``/action/<action>`` and return the body."""
         url = f"http://{self.host}/action/{action}"
-        for attempt in range(2):
+        retried: set[str] = set()
+        while True:
             try:
                 async with (
                     asyncio.timeout(REQUEST_TIMEOUT),
@@ -79,13 +98,30 @@ class WoonveiligClient:
                 ):
                     status = resp.status
                     body = await resp.text(errors="replace")
+            except aiohttp.ServerDisconnectedError as err:
+                # Once can be a kept-alive connection the gateway had already closed; a gateway
+                # with its web interface switched off closes every connection without answering.
+                if "disconnected" not in retried:
+                    retried.add("disconnected")
+                    _LOGGER.debug("%s closed the connection, retrying %s", self.host, action)
+                    continue
+                raise WoonveiligLocalAccessError(
+                    f"{self.host} closes the connection without answering"
+                ) from err
+            except aiohttp.ClientConnectorError as err:
+                if _refused(err):
+                    raise WoonveiligLocalAccessError(
+                        f"{self.host} refuses connections to its web interface"
+                    ) from err
+                raise WoonveiligConnectionError(f"cannot reach {self.host}: {err}") from err
             except (aiohttp.ClientError, TimeoutError) as err:
                 raise WoonveiligConnectionError(
                     f"cannot reach {self.host}: {err or type(err).__name__}"
                 ) from err
 
             if status == 401 and SESSION_EXPIRED in body:
-                if attempt == 0:
+                if "session" not in retried:
+                    retried.add("session")
                     _LOGGER.debug("Session expired on %s, retrying %s", self.host, action)
                     continue
                 raise WoonveiligConnectionError(f"{self.host} keeps reporting an expired session")
@@ -94,7 +130,6 @@ class WoonveiligClient:
             if status != 200:
                 raise WoonveiligConnectionError(f"{self.host} answered {action} with HTTP {status}")
             return body
-        raise WoonveiligConnectionError(f"no answer from {self.host}")  # pragma: no cover
 
     async def _get_json(self, action: str) -> Any:
         """Call ``/action/<action>`` and return the decoded JSON body."""

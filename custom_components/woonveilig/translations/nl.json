@@ -37,7 +37,8 @@
     "error": {
       "cannot_connect": "De gateway is niet bereikbaar. Controleer het adres en of de gateway aan staat.",
       "invalid_auth": "De gateway weigert de gebruikersnaam of het wachtwoord.",
-      "unknown": "Onverwachte fout, zie het logboek."
+      "unknown": "Onverwachte fout, zie het logboek.",
+      "local_access_closed": "Het apparaat op dit adres weigert verbindingen met zijn webinterface, of verbreekt ze zonder antwoord. Is het je gateway, dan staat de lokale webinterface uit. Vraag de klantenservice van Woonveilig om die aan te zetten: {docs_url}"
     },
     "abort": {
       "already_configured": "Deze gateway is al ingesteld.",
@@ -88,6 +89,15 @@
     },
     "command_failed": {
       "message": "De gateway heeft de opdracht niet aangenomen: {error}"
+    },
+    "local_access_closed": {
+      "message": "De gateway op {host} weigert verbindingen met zijn webinterface, of verbreekt ze zonder antwoord. De lokale webinterface staat waarschijnlijk uit."
+    }
+  },
+  "issues": {
+    "local_access_closed": {
+      "title": "De lokale webinterface van de Woonveilig-gateway staat uit",
+      "description": "De gateway op {host} weigert verbindingen met zijn webinterface, of verbreekt ze zonder antwoord. Zolang dat zo is, kan Home Assistant de toestand van het alarm niet tonen of wijzigen.\n\nWoonveilig zet de lokale webinterface standaard uit, en een firmware-update kan hem opnieuw uitzetten. Vraag de klantenservice van Woonveilig om de huiscentrale vrij te geven voor lokaal gebruik; de [documentatie]({docs_url}) legt uit hoe.\n\nDeze melding verdwijnt vanzelf zodra de gateway weer antwoordt."
     }
   }
 }

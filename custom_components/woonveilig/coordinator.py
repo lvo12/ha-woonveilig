@@ -10,16 +10,35 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import format_mac
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import WoonveiligAuthError, WoonveiligClient, WoonveiligConnectionError, WoonveiligError
-from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN, LOGS_INTERVAL
+from .api import (
+    WoonveiligAuthError,
+    WoonveiligClient,
+    WoonveiligConnectionError,
+    WoonveiligError,
+    WoonveiligLocalAccessError,
+)
+from .const import (
+    CONF_SCAN_INTERVAL,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+    LOCAL_ACCESS_ISSUE_AFTER,
+    LOCAL_ACCESS_URL,
+    LOGS_INTERVAL,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 type WoonveiligConfigEntry = ConfigEntry[WoonveiligCoordinator]
+
+
+def local_access_issue_id(entry_id: str) -> str:
+    """Return the id of the repair issue about a switched-off web interface."""
+    return f"local_access_closed_{entry_id}"
 
 
 @dataclass
@@ -61,9 +80,17 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
         )
         self.client = client
         self.info: dict[str, Any] = {}
+        # The gateway's id in the device registry, set during setup; devices link to it.
+        self.gateway_device_id: str | None = None
         self._logs: list[dict[str, Any]] = []
         self._logs_read_at: datetime | None = None
         self._logs_key: tuple[Any, ...] | None = None
+        self._local_access_failures = 0
+
+    @property
+    def local_access_issue_id(self) -> str:
+        """Return the id of the repair issue about a switched-off web interface."""
+        return local_access_issue_id(self.config_entry.entry_id)
 
     @property
     def mac(self) -> str | None:
@@ -124,6 +151,29 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="invalid_auth"
             ) from err
+        except WoonveiligLocalAccessError as err:
+            self._local_access_failures += 1
+            # Right away if the gateway was never read since setup; while running only after
+            # a few updates in a row, so a restarting gateway doesn't raise the issue.
+            if self.data is None or self._local_access_failures >= LOCAL_ACCESS_ISSUE_AFTER:
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    self.local_access_issue_id,
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.ERROR,
+                    learn_more_url=LOCAL_ACCESS_URL,
+                    translation_key="local_access_closed",
+                    translation_placeholders={
+                        "host": self.client.host,
+                        "docs_url": LOCAL_ACCESS_URL,
+                    },
+                )
+            raise UpdateFailed(
+                translation_domain=DOMAIN,
+                translation_key="local_access_closed",
+                translation_placeholders={"host": self.client.host},
+            ) from err
         except WoonveiligError as err:
             raise UpdateFailed(
                 translation_domain=DOMAIN,
@@ -131,6 +181,8 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
                 translation_placeholders={"error": str(err)},
             ) from err
 
+        self._local_access_failures = 0
+        ir.async_delete_issue(self.hass, DOMAIN, self.local_access_issue_id)
         return WoonveiligData(
             devices={str(d["id"]): d for d in devices if isinstance(d, dict) and d.get("id")},
             condition=condition,

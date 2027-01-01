@@ -15,21 +15,19 @@ from .const import DOMAIN, GATEWAY_NAME, MANUFACTURER
 from .coordinator import WoonveiligCoordinator
 
 
-def gateway_device_info(coordinator: WoonveiligCoordinator) -> DeviceInfo:
-    """Return the device info of the gateway itself."""
-    entry = coordinator.config_entry
-    info = DeviceInfo(
-        identifiers={(DOMAIN, entry.entry_id)},
-        name=GATEWAY_NAME,
-        manufacturer=MANUFACTURER,
-        model=coordinator.model or "Gateway",
-        configuration_url=f"http://{coordinator.client.host}",
-    )
-    if mac := coordinator.mac:
-        info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
-    if firmware := coordinator.info.get("em_ver"):
-        info["sw_version"] = str(firmware)
-    return info
+def gateway_device_fields(coordinator: WoonveiligCoordinator) -> dict[str, Any]:
+    """Return the device registry fields of the gateway itself."""
+    mac = coordinator.mac
+    firmware = coordinator.info.get("em_ver")
+    return {
+        "identifiers": {(DOMAIN, coordinator.config_entry.entry_id)},
+        "connections": {(CONNECTION_NETWORK_MAC, mac)} if mac else set(),
+        "name": GATEWAY_NAME,
+        "manufacturer": MANUFACTURER,
+        "model": coordinator.model or "Gateway",
+        "sw_version": str(firmware) if firmware else None,
+        "configuration_url": f"http://{coordinator.client.host}",
+    }
 
 
 class WoonveiligEntity(CoordinatorEntity[WoonveiligCoordinator]):
@@ -44,7 +42,10 @@ class WoonveiligGatewayEntity(WoonveiligEntity):
     def __init__(self, coordinator: WoonveiligCoordinator) -> None:
         """Initialize the entity."""
         super().__init__(coordinator)
-        self._attr_device_info = gateway_device_info(coordinator)
+        # The gateway device is created during setup; link to it.
+        self._attr_device_info = DeviceInfo(
+            identifiers={(DOMAIN, coordinator.config_entry.entry_id)}
+        )
 
 
 class WoonveiligDeviceEntity(WoonveiligEntity):
@@ -61,7 +62,7 @@ class WoonveiligDeviceEntity(WoonveiligEntity):
             manufacturer=MANUFACTURER,
             model=str(device.get("type_f") or "Unknown"),
             serial_number=device_id,
-            via_device=(DOMAIN, coordinator.config_entry.entry_id),
+            via_device_id=coordinator.gateway_device_id,
         )
 
     @property

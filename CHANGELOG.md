@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.2.0 (2027-01-01)
+
+- **Local access switched off:** a gateway that refuses the connection, or closes it without
+  answering, now gets its own message at setup: its local web interface is switched off, with a
+  link to how to get it switched on. While running, Home Assistant shows a repair issue when this
+  lasts for three updates in a row, for example after a firmware update, and removes it once the
+  gateway answers again.
+- **Ready for coming Home Assistant versions:** the wireless devices now name the gateway as their
+  hub by its device id, and the gateway's device information is set the current way. Home
+  Assistant 2026.8 and later logged warnings about both; the old ways stop working in 2027.8 and
+  2027.12.
+- **Needs Home Assistant 2026.8 or later**, up from 2026.3. Older versions keep v1.1.0.
+- A connection that the gateway closed without answering is retried once, like an expired session.
+
 ## v1.1.0 (2026-12-31)
 
 First public release. Version 1.0 ran privately; an installation of it upgrades in place and keeps

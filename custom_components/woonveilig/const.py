@@ -14,6 +14,12 @@ DEFAULT_SCAN_INTERVAL: Final = 60
 MIN_SCAN_INTERVAL: Final = 10
 MAX_SCAN_INTERVAL: Final = 3600
 
+# How to get the gateway's local web interface switched on.
+LOCAL_ACCESS_URL: Final = "https://github.com/lvo12/ha-woonveilig#local-access"
+# While running, report a switched-off web interface as a repair issue only after this
+# many failed updates in a row, so a restarting gateway doesn't raise one.
+LOCAL_ACCESS_ISSUE_AFTER: Final = 3
+
 # The event log changes rarely; read it every few minutes, or right away when the
 # alarm mode or alarm flag changes.
 LOGS_INTERVAL: Final = timedelta(minutes=5)
