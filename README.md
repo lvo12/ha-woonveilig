@@ -191,7 +191,23 @@ The gateway's own wording is kept in attributes, such as `condition` ("Out Of Or
 
 ## Examples
 
-Get a notification on your phone when the alarm goes off:
+### Notification when the alarm goes off
+
+[![Open your Home Assistant instance and show the blueprint import dialog with this blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Flvo12%2Fha-woonveilig%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Flvo12%2Fwoonveilig_alarm_notification.yaml)
+
+This [blueprint](blueprints/automation/lvo12/woonveilig_alarm_notification.yaml) sends a
+notification to your phone when the alarm goes off. A second line shows the newest entry of the
+gateway's event log: the time, what happened, and which detector or keypad. Pick the alarm panel
+and the phone with the Home Assistant app.
+
+- By default the notification sounds even when the phone is on silent: a critical alert on
+  iPhone, the alarm channel on Android.
+- The title and message can be changed, for example into Dutch.
+- *More actions* run after the notification, such as turning on all lights.
+
+### Your own automation
+
+The same as a plain automation, to change as you like:
 
 ```yaml
 alias: Alarm went off
@@ -304,6 +320,9 @@ Assistant. Op 2026.8 tot en met 2026.10 voeg je hem in HACS toe als *custom repo
 *Instellingen → Apparaten & diensten → Integratie toevoegen* en vul het adres, de gebruikersnaam en
 het wachtwoord van de webinterface van je huiscentrale in. De integratie is in het Nederlands en
 het Engels; welke taal je ziet, volgt de taal van Home Assistant.
+
+Voor een melding op je telefoon als het alarm afgaat is er een blueprint, zie
+[Examples](#examples). De titel en de tekst van de melding kun je in het Nederlands zetten.
 
 Getest met een gateway die zich meldt als HSGW-MAX met firmware 0.0.2.19.10. Werkt hij met jouw
 gateway, of bijna? Laat het weten in een [issue](https://github.com/lvo12/ha-woonveilig/issues/new/choose).
