@@ -92,12 +92,32 @@
     },
     "local_access_closed": {
       "message": "De gateway op {host} weigert verbindingen met zijn webinterface, of verbreekt ze zonder antwoord. De lokale webinterface staat waarschijnlijk uit."
+    },
+    "untested_model": {
+      "message": "In- en uitschakelen vanuit Home Assistant staat uit voor dit gateway-model ({model}), omdat het nog niet met deze integratie is getest. Gebruik het bedienpaneel of de app."
+    },
+    "commands_locked": {
+      "message": "In- en uitschakelen vanuit Home Assistant staat uit, omdat de gateway een eerdere opdracht niet heeft opgevolgd. Controleer het alarm met het bedienpaneel of de app, en bekijk de reparatiemelding."
+    },
+    "command_mismatch": {
+      "message": "De gateway ging naar {actual} in plaats van {requested}. Controleer het alarm nu met het bedienpaneel of de app. In- en uitschakelen vanuit Home Assistant staat uit tot de integratie opnieuw is geladen."
+    },
+    "command_not_followed": {
+      "message": "De gateway is niet naar {requested} gegaan; hij meldt {actual}. Misschien staat er een deur of raam open, of weigerde de gateway de opdracht."
     }
   },
   "issues": {
     "local_access_closed": {
       "title": "De lokale webinterface van de Woonveilig-gateway staat uit",
       "description": "De gateway op {host} weigert verbindingen met zijn webinterface, of verbreekt ze zonder antwoord. Zolang dat zo is, kan Home Assistant de toestand van het alarm niet tonen of wijzigen.\n\nWoonveilig zet de lokale webinterface standaard uit, en een firmware-update kan hem opnieuw uitzetten. Vraag de klantenservice van Woonveilig om de huiscentrale vrij te geven voor lokaal gebruik; de [documentatie]({docs_url}) legt uit hoe.\n\nDeze melding verdwijnt vanzelf zodra de gateway weer antwoordt."
+    },
+    "untested_model": {
+      "title": "In- en uitschakelen staat uit voor dit model Woonveilig-gateway",
+      "description": "De gateway op {host} meldt model **{model}**. Gateways nummeren de alarmstanden verschillend, en een verkeerd nummer schakelt het alarm verkeerd in of uit. Daarom schakelt Home Assistant alleen gateway-modellen in en uit die met deze integratie zijn getest. De toestand van het alarm, de sensoren en het logboek zie je gewoon.\n\nWil je dat jouw model erbij komt? Open dan een [issue]({issue_url}) en voeg het bestand van *Diagnostische gegevens downloaden* toe."
+    },
+    "command_mismatch": {
+      "title": "De Woonveilig-gateway heeft een opdracht niet opgevolgd",
+      "description": "Home Assistant vroeg de gateway op {host} om **{requested}**, en hij ging naar **{actual}**. Controleer het alarm nu met het bedienpaneel of de app.\n\nOm verdere verkeerde opdrachten te voorkomen, staat in- en uitschakelen vanuit Home Assistant uit tot je de integratie opnieuw laadt of Home Assistant herstart. Open alsjeblieft een [issue]({issue_url}) en voeg het bestand van *Diagnostische gegevens downloaden* toe."
     }
   }
 }

@@ -177,6 +177,15 @@ async def phase_setup(session: aiohttp.ClientSession) -> str:
     snap = await ha.snapshot()
     check(snap["devices"] == 15, "15 devices: the gateway and 14 wireless devices")
     check(snap["linked"] == 14, "all 14 wireless devices name the gateway as their hub")
+    for service, state in (
+        ("alarm_arm_home", "armed_home"),
+        ("alarm_arm_away", "armed_away"),
+        ("alarm_disarm", "disarmed"),
+    ):
+        await ha.call(
+            "POST", f"/api/services/alarm_control_panel/{service}", {"entity_id": snap["panel"]}
+        )
+        check((await ha.snapshot())["panel_state"] == state, f"{service}: panel {state}")
 
     # A phone with the Home Assistant app, whose push service is the pretend gateway.
     await ha.call(

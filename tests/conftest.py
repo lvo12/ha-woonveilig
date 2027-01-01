@@ -45,6 +45,12 @@ def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Load the integration from custom_components."""
 
 
+@pytest.fixture(autouse=True)
+def fast_read_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read the mode back after a command without waiting a second between reads."""
+    monkeypatch.setattr("custom_components.woonveilig.const.CONFIRM_INTERVAL", 0)
+
+
 class Gateway:
     """A simulated gateway on the aiohttp mocker; tests change ``answers`` to vary it."""
 
@@ -57,8 +63,15 @@ class Gateway:
         self.status: dict[str, int] = {}
         self.body: dict[str, str] = {}
         self.session_expired: dict[str, int] = {}
-        # An exception raised on every request, or a list of exceptions raised once each.
-        self.exception: dict[str, Exception | list[Exception]] = {}
+        # An exception raised on every request, or a list of exceptions raised once each
+        # (None: no exception for that request).
+        self.exception: dict[str, Exception | list[Exception | None]] = {}
+        # The mode panelCondPost switches to, by mode number, named as an HSGW-MAX names it.
+        # Tests change it to act out a gateway that numbers the modes differently.
+        self.modes: dict[str, str] = {"0": "Disarm", "1": "Full Arm", "2": "Home Arm 1"}
+        # How many reads of panelCondGet still show the old mode after a command.
+        self.command_delay = 0
+        self._pending: list[Any] = []
         for action in [*ENDPOINTS, "panelCondPost"]:
             # Answer on any host, so tests can change the gateway address.
             url = re.compile(rf"^http://[^/]+/action/{action}(\?.*)?$")
@@ -81,6 +94,17 @@ class Gateway:
                     method, url, status=401, text="Access Denied: Session expired!"
                 )
             status = self.status.get(action, 200)
+            if action == "panelCondPost" and status == 200:
+                query = url.query
+                if (mode := self.modes.get(query.get("mode", ""))) is not None:
+                    self._pending = [self.command_delay, query.get("area", "1"), mode]
+            if action == "panelCondGet" and self._pending:
+                reads_left, area, mode = self._pending
+                if reads_left:
+                    self._pending[0] -= 1
+                else:
+                    self.answers["panelCondGet"]["updates"][f"mode_a{area}"] = mode
+                    self._pending = []
             if action in self.body:
                 text = self.body[action]
             elif action == "panelCondPost":

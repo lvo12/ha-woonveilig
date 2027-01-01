@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import format_mac
@@ -23,9 +23,12 @@ from .api import (
     WoonveiligLocalAccessError,
 )
 from .const import (
+    COMMAND_MODELS,
+    COMPATIBILITY_URL,
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
+    ISSUES_URL,
     LOCAL_ACCESS_ISSUE_AFTER,
     LOCAL_ACCESS_URL,
     LOGS_INTERVAL,
@@ -39,6 +42,25 @@ type WoonveiligConfigEntry = ConfigEntry[WoonveiligCoordinator]
 def local_access_issue_id(entry_id: str) -> str:
     """Return the id of the repair issue about a switched-off web interface."""
     return f"local_access_closed_{entry_id}"
+
+
+def untested_model_issue_id(entry_id: str) -> str:
+    """Return the id of the repair issue about a model that may not arm and disarm."""
+    return f"untested_model_{entry_id}"
+
+
+def command_mismatch_issue_id(entry_id: str) -> str:
+    """Return the id of the repair issue about a command the gateway didn't follow."""
+    return f"command_mismatch_{entry_id}"
+
+
+def issue_ids(entry_id: str) -> list[str]:
+    """Return the ids of all repair issues a gateway can raise."""
+    return [
+        local_access_issue_id(entry_id),
+        untested_model_issue_id(entry_id),
+        command_mismatch_issue_id(entry_id),
+    ]
 
 
 @dataclass
@@ -85,12 +107,75 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
         self._logs: list[dict[str, Any]] = []
         self._logs_read_at: datetime | None = None
         self._logs_key: tuple[Any, ...] | None = None
+        self._info_read_at: datetime | None = None
         self._local_access_failures = 0
+        # Set when the gateway went to another mode than a command asked for. Arming and
+        # disarming then stay off until the integration is reloaded.
+        self.commands_locked = False
 
     @property
     def local_access_issue_id(self) -> str:
         """Return the id of the repair issue about a switched-off web interface."""
         return local_access_issue_id(self.config_entry.entry_id)
+
+    @property
+    def model_tested(self) -> bool:
+        """Return whether this gateway model may arm and disarm."""
+        return self.model in COMMAND_MODELS
+
+    @callback
+    def async_set_condition(self, condition: dict[str, Any]) -> None:
+        """Show a panel condition read after a command right away."""
+        if self.data is not None:
+            self.data = replace(self.data, condition=condition)
+            self.async_update_listeners()
+
+    def lock_commands(self, requested: str, actual: str) -> None:
+        """Switch arming and disarming off after the gateway didn't follow a command."""
+        self.commands_locked = True
+        _LOGGER.error(
+            "The gateway at %s went to %s instead of %s; arming and disarming from Home "
+            "Assistant are off until the integration is reloaded",
+            self.client.host,
+            actual,
+            requested,
+        )
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            command_mismatch_issue_id(self.config_entry.entry_id),
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            learn_more_url=ISSUES_URL,
+            translation_key="command_mismatch",
+            translation_placeholders={
+                "host": self.client.host,
+                "requested": requested,
+                "actual": actual,
+                "issue_url": ISSUES_URL,
+            },
+        )
+
+    def _update_model_issue(self) -> None:
+        """Tell the user when this gateway model may not arm and disarm."""
+        issue_id = untested_model_issue_id(self.config_entry.entry_id)
+        if self.model_tested:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            learn_more_url=COMPATIBILITY_URL,
+            translation_key="untested_model",
+            translation_placeholders={
+                "host": self.client.host,
+                "model": self.model or "?",
+                "issue_url": ISSUES_URL,
+            },
+        )
 
     @property
     def mac(self) -> str | None:
@@ -109,14 +194,28 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
     async def _async_setup(self) -> None:
         """Read the gateway information once."""
         try:
-            self.info = await self.client.async_get_info()
+            await self._async_read_info()
         except WoonveiligAuthError as err:
             raise ConfigEntryAuthFailed(
                 translation_domain=DOMAIN, translation_key="invalid_auth"
             ) from err
+
+    async def _async_read_info(self) -> None:
+        """Read the model, firmware and MAC address."""
+        self._info_read_at = dt_util.utcnow()
+        try:
+            self.info = await self.client.async_get_info()
+        except WoonveiligAuthError:
+            raise
         except WoonveiligConnectionError as err:
             # Not every gateway may offer this page; the integration works without it.
             _LOGGER.debug("No gateway information from %s: %s", self.client.host, err)
+
+    def _info_due(self) -> bool:
+        """Try again every few minutes when the gateway information couldn't be read."""
+        return not self.info and (
+            self._info_read_at is None or dt_util.utcnow() - self._info_read_at >= LOGS_INTERVAL
+        )
 
     def _logs_due(self, condition: dict[str, Any], status: dict[str, Any]) -> bool:
         """Read the event log every few minutes, or when the mode or alarm flag changes."""
@@ -141,6 +240,8 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
     async def _async_update_data(self) -> WoonveiligData:
         """Fetch a new snapshot."""
         try:
+            if self._info_due():
+                await self._async_read_info()
             devices = await self.client.async_get_devices()
             condition = await self.client.async_get_condition()
             status = await self.client.async_get_status()
@@ -183,6 +284,7 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
 
         self._local_access_failures = 0
         ir.async_delete_issue(self.hass, DOMAIN, self.local_access_issue_id)
+        self._update_model_issue()
         return WoonveiligData(
             devices={str(d["id"]): d for d in devices if isinstance(d, dict) and d.get("id")},
             condition=condition,

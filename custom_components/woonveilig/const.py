@@ -16,6 +16,17 @@ MAX_SCAN_INTERVAL: Final = 3600
 
 # How to get the gateway's local web interface switched on.
 LOCAL_ACCESS_URL: Final = "https://github.com/lvo12/ha-woonveilig#local-access"
+COMPATIBILITY_URL: Final = "https://github.com/lvo12/ha-woonveilig#compatibility"
+ISSUES_URL: Final = "https://github.com/lvo12/ha-woonveilig/issues"
+
+# Gateway models whose mode numbers were checked on a real alarm, as the first word of the
+# version in welcomeGet. Gateway types number the modes differently, and a wrong number arms or
+# disarms the alarm the wrong way, so only these models may arm and disarm.
+COMMAND_MODELS: Final = frozenset({"HSGW-MAX"})
+# After a command, read the mode back up to this many times, a second apart, until the gateway
+# reports the mode asked for. It normally does so within a second.
+CONFIRM_ATTEMPTS: Final = 10
+CONFIRM_INTERVAL: Final = 1.0
 # While running, report a switched-off web interface as a repair issue only after this
 # many failed updates in a row, so a restarting gateway doesn't raise one.
 LOCAL_ACCESS_ISSUE_AFTER: Final = 3
