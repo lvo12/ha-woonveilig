@@ -21,7 +21,8 @@ FILES = {
     "welcomeGet": "welcome.json",
 }
 DATA = {name: json.loads((FIXTURES / f).read_text()) for name, f in FILES.items()}
-MODES = {"0": "Arm", "1": "Home", "2": "Disarm"}
+# As an HSGW-MAX numbers the modes and names them in panelCondGet.
+MODES = {"0": "Disarm", "1": "Full Arm", "2": "Home Arm 1"}
 PUSHES: list[dict] = []
 
 
@@ -51,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(401, "Access Denied")
         action = url.path.removeprefix("/action/")
         if action == "panelCondPost":
-            area, mode = query.get("area", ["1"])[0], query.get("mode", ["2"])[0]
+            area, mode = query.get("area", ["1"])[0], query.get("mode", ["0"])[0]
             DATA["panelCondGet"]["updates"][f"mode_a{area}"] = MODES.get(mode, "Disarm")
             return self.reply(200, '{"result" : 1}')
         if action in DATA:

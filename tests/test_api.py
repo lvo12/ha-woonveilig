@@ -133,7 +133,7 @@ async def test_empty_answers(client: WoonveiligClient, gateway: Gateway) -> None
 
 @pytest.mark.parametrize(
     ("mode", "expected"),
-    [(PanelMode.ARM_AWAY, "0"), (PanelMode.ARM_HOME, "1"), (PanelMode.DISARM, "2")],
+    [(PanelMode.DISARM, "0"), (PanelMode.ARM_AWAY, "1"), (PanelMode.ARM_HOME, "2")],
 )
 async def test_set_mode(
     client: WoonveiligClient, gateway: Gateway, mode: PanelMode, expected: str

@@ -42,6 +42,7 @@ async def refresh(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
         ("Home", AlarmControlPanelState.ARMED_HOME),
         ("Arm", AlarmControlPanelState.ARMED_AWAY),
         ("Full Arm", AlarmControlPanelState.ARMED_AWAY),
+        ("Home Arm 1", AlarmControlPanelState.ARMED_HOME),
         ("", None),
         ("Something new", None),
         (None, None),
@@ -89,7 +90,7 @@ async def test_states(
 
 @pytest.mark.parametrize(
     ("service", "mode"),
-    [(SERVICE_ALARM_ARM_AWAY, "0"), (SERVICE_ALARM_ARM_HOME, "1"), (SERVICE_ALARM_DISARM, "2")],
+    [(SERVICE_ALARM_DISARM, "0"), (SERVICE_ALARM_ARM_AWAY, "1"), (SERVICE_ALARM_ARM_HOME, "2")],
 )
 async def test_commands(
     hass: HomeAssistant,
@@ -137,7 +138,7 @@ async def test_second_area(
         blocking=True,
     )
     (call,) = gateway.calls("panelCondPost")
-    assert call[1].query == {"area": "2", "mode": "2"}
+    assert call[1].query == {"area": "2", "mode": "0"}
 
 
 async def test_unreadable_area(
