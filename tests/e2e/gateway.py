@@ -19,6 +19,7 @@ FILES = {
     "panelStatusGet": "panel_status.json",
     "logsGet": "logs.json",
     "welcomeGet": "welcome.json",
+    "panelFaultGet": "faults.json",
 }
 DATA = {name: json.loads((FIXTURES / f).read_text()) for name, f in FILES.items()}
 # As an HSGW-MAX numbers the modes and names them in panelCondGet.

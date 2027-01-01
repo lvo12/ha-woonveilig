@@ -23,13 +23,14 @@ its web interface does. There is no cloud, no account and no extra hardware.
 
 ## Features
 
-- **Alarm panel:** disarm, arm home and arm away, and see *Triggered* when the alarm goes off.
-  A gateway that uses a second area gets a second panel.
+- **Alarm panel:** disarm, arm home and arm away, and see *Triggered* when the alarm goes off,
+  and who armed or disarmed it last. A gateway that uses a second area gets a second panel.
 - **Every wireless device** (door contacts, motion, smoke and CO detectors, keypads, remote
   controls) becomes a device in Home Assistant, with its state, battery, connection, tamper switch
   and radio signal strength.
-- **The gateway itself:** mains power, its own battery, tamper, radio interference, and the newest
-  entry of its event log, such as who armed the alarm and from which keypad.
+- **The gateway itself:** mains power, its own battery, tamper, radio interference, its own list
+  of faults, and the newest entry of its event log, such as who armed the alarm and from which
+  keypad.
 - Set up from the UI, in English or Dutch. Re-authenticate after a password change, and change the
   address of the gateway without losing anything.
 - Tells you when the gateway's local web interface is switched off, at setup and with a repair
@@ -174,11 +175,12 @@ Afterwards, on the integration's page:
 
 | Entity | Type | What it shows |
 |---|---|---|
-| Woonveilig | Alarm control panel | Disarmed, armed home, armed away or triggered. With two areas: *Area 1* and *Area 2* |
+| Woonveilig | Alarm control panel | Disarmed, armed home, armed away or triggered. *changed_by* says who armed or disarmed last: the panel user, keypad, remote, or *Web*. With two areas: *Area 1* and *Area 2* |
 | Power | Binary sensor | On while the gateway has mains power |
 | Battery | Binary sensor, diagnostic | On when the gateway's own battery is low |
 | Tamper | Binary sensor, diagnostic | On when the gateway's tamper switch is open |
 | Interference | Binary sensor, diagnostic | On when the gateway detects radio interference |
+| Faults | Binary sensor, diagnostic | On while the gateway's own fault list has entries; the *faults* attribute has them in the gateway's words. Only on gateways that have a fault list |
 | Last event | Sensor, timestamp | Time of the newest event log entry; the attributes say what happened, where, and by whom |
 
 **Every wireless device**, named as in the gateway:
@@ -255,10 +257,11 @@ actions:
   still has it. A shorter interval means more requests to the gateway.
 - **Arming has no code in Home Assistant.** Anyone who can use the alarm panel entity can arm and
   disarm. Use Home Assistant's users and permissions to limit that.
-- **Every command is checked.** After arming or disarming, the integration reads the mode back.
-  If the gateway stays in its mode, for example because a door is open, you get an error. If it
-  goes to another mode than asked, arming and disarming from Home Assistant stay off until you
-  reload the integration, and a repair issue tells you to check the alarm.
+- **Every command is checked.** If the gateway refuses a command, for example because a door is
+  open, you get its own reason. After arming or disarming, the integration reads the mode back:
+  if the gateway stays in its mode, you get an error. If it goes to another mode than asked,
+  arming and disarming from Home Assistant stay off until you reload the integration, and a repair
+  issue tells you to check the alarm.
 - **Exit and entry delays** are not shown as *arming* or *pending*. The gateway's timer and
   countdown are available as attributes of the alarm panel.
 - **Plain HTTP.** The gateway's web interface has no HTTPS, so keep it on a network you trust,
@@ -290,7 +293,8 @@ actions:
 
 Every update, the integration reads four pages of the gateway's local web interface:
 `deviceListGet` (the wireless devices), `panelCondGet` (mode and health), `panelStatusGet` (the
-alarm flag) and, every five minutes or when something changes, `logsGet` (the event log). At
+alarm flag) and, every five minutes or when something changes, `logsGet` (the event log) and
+`panelFaultGet` (the fault list). At
 setup it also reads `welcomeGet` for the model, firmware and MAC address. Arming and disarming use
 `panelCondPost`, the same request the gateway's own web page sends. Nothing leaves your network.
 

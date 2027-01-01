@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable
 import logging
+import re
 from typing import Any
 
 from homeassistant.components.alarm_control_panel import (
@@ -16,7 +18,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import const
-from .api import PanelMode, WoonveiligError
+from .api import PanelMode, WoonveiligCommandRejectedError, WoonveiligError
 from .const import DOMAIN
 from .coordinator import WoonveiligConfigEntry, WoonveiligCoordinator
 from .entity import WoonveiligGatewayEntity
@@ -44,6 +46,33 @@ def mode_to_state(mode: Any) -> AlarmControlPanelState | None:
         return AlarmControlPanelState.ARMED_HOME
     if "arm" in text:
         return AlarmControlPanelState.ARMED_AWAY
+    return None
+
+
+# Event log sources that end a delay; they are not someone arming or disarming.
+TIMER_SOURCES = ("Exit Timer", "Entry Timer")
+# "Zone8(Keypad back door)" or "User2(name)"; the gateway may cut off the closing parenthesis.
+NAMED_SOURCE = re.compile(r"(?:User|Zone|Area\d*Zone)\d+\((.*?)\)?")
+
+
+def who_changed(logs: Iterable[dict[str, Any]], area: int) -> str | None:
+    """Return who last armed or disarmed an area, from the event log (newest first).
+
+    The panel user's name when the log has one, else the keypad, remote or "Web".
+    """
+    for row in logs:
+        if str(row.get("area") or "").strip() not in ("", str(area)):
+            continue
+        if not str(row.get("action") or "").startswith("Mode Changed"):
+            continue
+        source = str(row.get("source") or "").strip()
+        if source.startswith(TIMER_SOURCES):
+            continue
+        who = str(row.get("user") or "").strip() or source
+        match = NAMED_SOURCE.fullmatch(who)
+        if match and match.group(1).strip():
+            return match.group(1).strip()
+        return who or None
     return None
 
 
@@ -97,6 +126,11 @@ class WoonveiligAlarmPanel(WoonveiligGatewayEntity, AlarmControlPanelEntity):
         if self.coordinator.model_tested:
             return AlarmControlPanelEntityFeature.ARM_AWAY | AlarmControlPanelEntityFeature.ARM_HOME
         return AlarmControlPanelEntityFeature(0)
+
+    @property
+    def changed_by(self) -> str | None:
+        """Return who last armed or disarmed, from the gateway's event log."""
+        return who_changed(self.coordinator.data.logs, self._area)
 
     @property
     def alarm_state(self) -> AlarmControlPanelState | None:
@@ -166,6 +200,12 @@ class WoonveiligAlarmPanel(WoonveiligGatewayEntity, AlarmControlPanelEntity):
         try:
             before = mode_to_state((await self._async_read_condition())[1])
             await coordinator.client.async_set_mode(self._area, mode)
+        except WoonveiligCommandRejectedError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_rejected",
+                translation_placeholders={"reason": str(err)},
+            ) from err
         except WoonveiligError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN,

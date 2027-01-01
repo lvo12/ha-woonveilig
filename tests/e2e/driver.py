@@ -18,8 +18,8 @@ GATEWAY = "http://gateway"
 STATE = Path("/work/state.json")
 LOGIN = {"username": "admin", "password": "demo"}
 # 14 devices x (battery, connectivity, tamper, signal) + 11 detector states
-# + 4 gateway sensors + last event + alarm panel.
-ENTITIES = 73
+# + 4 gateway sensors + faults + last event + alarm panel.
+ENTITIES = 74
 TIMEOUT = 120
 
 

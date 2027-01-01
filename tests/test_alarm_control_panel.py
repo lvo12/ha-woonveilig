@@ -22,7 +22,7 @@ from homeassistant.helpers import issue_registry as ir
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.woonveilig.alarm_control_panel import mode_to_state
+from custom_components.woonveilig.alarm_control_panel import mode_to_state, who_changed
 from custom_components.woonveilig.const import DOMAIN
 
 from .conftest import Gateway, unreachable
@@ -340,3 +340,79 @@ async def test_model_read_later(
     assert len(gateway.calls("welcomeGet")) == 2
     assert hass.states.get(ENTITY).attributes["supported_features"] == 3
     assert model_issue(issue_registry, mock_entry) is None
+
+
+async def test_command_rejected(
+    hass: HomeAssistant, gateway: Gateway, setup_entry: MockConfigEntry
+) -> None:
+    """A command the gateway refuses shows its reason, without reading the mode back."""
+    gateway.body["panelCondPost"] = '{"result" : 0, "message" : "Area1Zone3(Front door) DC Opened"}'
+    reads = len(gateway.calls("panelCondGet"))
+    with pytest.raises(
+        HomeAssistantError, match=r"refused the command: Area1Zone3\(Front door\) DC Opened"
+    ):
+        await hass.services.async_call(
+            ALARM_DOMAIN, SERVICE_ALARM_ARM_AWAY, {ATTR_ENTITY_ID: ENTITY}, blocking=True
+        )
+    assert len(gateway.calls("panelCondGet")) == reads + 1  # only the read before the command
+    assert not setup_entry.runtime_data.commands_locked
+
+
+async def test_changed_by(
+    hass: HomeAssistant,
+    gateway: Gateway,
+    setup_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Who last armed or disarmed comes from the event log."""
+    assert hass.states.get(ENTITY).attributes["changed_by"] == "Keypad back door"
+    logs = gateway.answers["logsGet"]["logrows"]
+    logs.insert(
+        0,
+        {**logs[0], "log_time": "2026/12/04 21:00:00", "mode": "Full Arm", "source": "Web"},
+    )
+    gateway.answers["panelCondGet"]["updates"]["mode_a1"] = "Full Arm"
+    await refresh(hass, freezer)
+    assert hass.states.get(ENTITY).attributes["changed_by"] == "Web"
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        ([], None),
+        # The end of the exit delay is not who armed; the keypad before it is.
+        (
+            [
+                {"area": "1", "action": "Mode Changed", "source": "Exit Timer", "user": ""},
+                {"area": "1", "action": "Mode Changed", "source": "Zone8(Keypad)", "user": ""},
+            ],
+            "Keypad",
+        ),
+        # A panel user's name wins over the keypad.
+        (
+            [
+                {
+                    "area": "1",
+                    "action": "Mode Changed With Fault",
+                    "source": "Zone8(Keypad)",
+                    "user": "User2(anna)",
+                }
+            ],
+            "anna",
+        ),
+        # Another area, and rows that aren't mode changes, are skipped.
+        (
+            [
+                {"area": "2", "action": "Mode Changed", "source": "Web", "user": ""},
+                {"area": "1", "action": "Response", "source": "Zone6(Motion", "user": ""},
+                {"area": "1", "action": "Mode Changed", "source": "Zone6(Remote", "user": ""},
+            ],
+            "Remote",
+        ),
+        ([{"area": "1", "action": "Mode Changed", "source": "XML Command"}], "XML Command"),
+        ([{"area": "1", "action": "Mode Changed", "source": "", "user": ""}], None),
+    ],
+)
+def test_who_changed(rows: list[dict[str, str]], expected: str | None) -> None:
+    """The log row of the last mode change names who made it."""
+    assert who_changed(rows, 1) == expected

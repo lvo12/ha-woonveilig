@@ -69,6 +69,9 @@
     "binary_sensor": {
       "interference": {
         "name": "Storing"
+      },
+      "faults": {
+        "name": "Foutmeldingen"
       }
     },
     "sensor": {
@@ -104,6 +107,9 @@
     },
     "command_not_followed": {
       "message": "De gateway is niet naar {requested} gegaan; hij meldt {actual}. Misschien staat er een deur of raam open, of weigerde de gateway de opdracht."
+    },
+    "command_rejected": {
+      "message": "De gateway weigerde de opdracht: {reason}"
     }
   },
   "issues": {

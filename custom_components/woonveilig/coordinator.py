@@ -71,6 +71,8 @@ class WoonveiligData:
     condition: dict[str, Any]
     status: dict[str, Any]
     logs: list[dict[str, Any]] = field(default_factory=list)
+    # The gateway's active faults; None when it has no fault list.
+    faults: list[dict[str, Any]] | None = None
 
     def area_status(self, area: int) -> dict[str, Any]:
         """Return the status block of an area (``a1``, ``a2``)."""
@@ -105,6 +107,7 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
         # The gateway's id in the device registry, set during setup; devices link to it.
         self.gateway_device_id: str | None = None
         self._logs: list[dict[str, Any]] = []
+        self._faults: list[dict[str, Any]] | None = None
         self._logs_read_at: datetime | None = None
         self._logs_key: tuple[Any, ...] | None = None
         self._info_read_at: datetime | None = None
@@ -205,8 +208,6 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
         self._info_read_at = dt_util.utcnow()
         try:
             self.info = await self.client.async_get_info()
-        except WoonveiligAuthError:
-            raise
         except WoonveiligConnectionError as err:
             # Not every gateway may offer this page; the integration works without it.
             _LOGGER.debug("No gateway information from %s: %s", self.client.host, err)
@@ -217,10 +218,28 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
             self._info_read_at is None or dt_util.utcnow() - self._info_read_at >= LOGS_INTERVAL
         )
 
+    async def _async_read_faults(self) -> None:
+        """Read the fault list; keep the last one when it can't be read."""
+        try:
+            self._faults = await self.client.async_get_faults()
+        except WoonveiligConnectionError as err:
+            # Not every gateway may offer this page.
+            _LOGGER.debug("No fault list from %s: %s", self.client.host, err)
+
     def _logs_due(self, condition: dict[str, Any], status: dict[str, Any]) -> bool:
-        """Read the event log every few minutes, or when the mode or alarm flag changes."""
+        """Read the event log and faults every few minutes, or when something changes.
+
+        Something is the mode, the alarm flag, or the gateway's health (power, battery, tamper,
+        interference).
+        """
         key = (
-            tuple(sorted((k, v) for k, v in condition.items() if k.startswith("mode_"))),
+            tuple(
+                sorted(
+                    (k, v)
+                    for k, v in condition.items()
+                    if k.startswith("mode_") or k.endswith("_ok")
+                )
+            ),
             tuple(
                 sorted(
                     (area, block.get("alarm"))
@@ -247,6 +266,7 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
             status = await self.client.async_get_status()
             if self._logs_due(condition, status):
                 self._logs = await self.client.async_get_logs()
+                await self._async_read_faults()
                 self._logs_read_at = dt_util.utcnow()
         except WoonveiligAuthError as err:
             raise ConfigEntryAuthFailed(
@@ -290,4 +310,5 @@ class WoonveiligCoordinator(DataUpdateCoordinator[WoonveiligData]):
             condition=condition,
             status=status,
             logs=self._logs,
+            faults=self._faults,
         )

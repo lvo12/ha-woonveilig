@@ -54,6 +54,29 @@ class WoonveiligAuthError(WoonveiligError):
     """The gateway refused the user name or password."""
 
 
+class WoonveiligCommandRejectedError(WoonveiligError):
+    """The gateway refused a command; the message is its reason."""
+
+
+def _command_result(body: str) -> tuple[int | None, str]:
+    """Return the result number and message of a panelCondPost answer, if it has them.
+
+    A Climax gateway answers 1 when it accepts a command, and 0 with its reason when it refuses,
+    for example to arm with a door open. An answer without a result is not taken as a refusal.
+    """
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return None, ""
+    if not isinstance(data, dict):
+        return None, ""
+    try:
+        result = int(str(data.get("result")).strip())
+    except ValueError:
+        result = None
+    return result, str(data.get("message") or "").strip()
+
+
 def _refused(err: aiohttp.ClientConnectorError) -> bool:
     """Return True if the host answered the connection attempt with a refusal.
 
@@ -176,6 +199,20 @@ class WoonveiligClient:
         data = await self._get_json("welcomeGet")
         return data.get("updates", {}) if isinstance(data, dict) else {}
 
+    async def async_get_faults(self) -> list[dict[str, Any]]:
+        """Return the gateway's active faults, such as a low battery; empty when there are none."""
+        data = await self._get_json("panelFaultGet")
+        rows = data.get("faultrows") if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            raise WoonveiligConnectionError(f"{self.host} sent no fault list")
+        return [row for row in rows if isinstance(row, dict)]
+
     async def async_set_mode(self, area: int, mode: PanelMode) -> None:
-        """Arm or disarm an area. The gateway answers a refused command with an error status."""
-        await self._request("panelCondPost", {"area": area, "mode": int(mode)})
+        """Arm or disarm an area.
+
+        Raises WoonveiligCommandRejectedError with the gateway's reason when it refuses.
+        """
+        body = await self._request("panelCondPost", {"area": area, "mode": int(mode)})
+        result, message = _command_result(body)
+        if result is not None and result <= 0:
+            raise WoonveiligCommandRejectedError(message or f"result {result}")
