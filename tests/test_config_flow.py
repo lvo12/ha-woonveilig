@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from unittest.mock import patch
 
+import aiohttp
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
@@ -11,9 +13,9 @@ from homeassistant.data_entry_flow import FlowResultType
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.woonveilig.const import CONF_SCAN_INTERVAL, DOMAIN
+from custom_components.woonveilig.const import CONF_SCAN_INTERVAL, DOMAIN, LOCAL_ACCESS_URL
 
-from .conftest import HOST, MAC, USER_INPUT, Gateway
+from .conftest import HOST, MAC, USER_INPUT, Gateway, refused
 
 
 async def test_user_flow(hass: HomeAssistant, gateway: Gateway) -> None:
@@ -75,6 +77,25 @@ async def test_user_flow_errors(
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
+@pytest.mark.parametrize("error", [refused, aiohttp.ServerDisconnectedError])
+async def test_user_flow_local_access_closed(
+    hass: HomeAssistant, gateway: Gateway, error: Callable[[], Exception]
+) -> None:
+    """A gateway with its web interface switched off gets its own error, with the docs link."""
+    gateway.exception["deviceListGet"] = error()
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    assert result["description_placeholders"] == {"docs_url": LOCAL_ACCESS_URL}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "local_access_closed"}
+    assert result["description_placeholders"] == {"docs_url": LOCAL_ACCESS_URL}
+
+    del gateway.exception["deviceListGet"]
+    with patch("custom_components.woonveilig.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], USER_INPUT)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
 async def test_user_flow_unexpected_error(hass: HomeAssistant, gateway: Gateway) -> None:
     """An unexpected exception shows a generic error."""
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
@@ -117,7 +138,16 @@ async def test_reauth(hass: HomeAssistant, gateway: Gateway, mock_entry: MockCon
     mock_entry.add_to_hass(hass)
     result = await mock_entry.start_reauth_flow(hass)
     assert result["step_id"] == "reauth_confirm"
+    placeholders = result["description_placeholders"]
+    assert (placeholders["docs_url"], placeholders["host"]) == (LOCAL_ACCESS_URL, HOST)
 
+    gateway.exception["deviceListGet"] = refused()
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_USERNAME: "admin", CONF_PASSWORD: "new-password"}
+    )
+    assert result["errors"] == {"base": "local_access_closed"}
+
+    del gateway.exception["deviceListGet"]
     gateway.status["deviceListGet"] = 401
     gateway.body["deviceListGet"] = "Access Denied"
     result = await hass.config_entries.flow.async_configure(
@@ -164,6 +194,14 @@ async def test_reconfigure_errors(
     assert result["errors"] == {"base": "cannot_connect"}
 
     del gateway.status["deviceListGet"]
+    gateway.exception["deviceListGet"] = refused()
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOST: "192.168.1.60"}
+    )
+    assert result["errors"] == {"base": "local_access_closed"}
+    assert result["description_placeholders"] == {"docs_url": LOCAL_ACCESS_URL}
+
+    del gateway.exception["deviceListGet"]
     gateway.answers["welcomeGet"]["updates"]["mac"] = "00:1d:94:ff:ff:ff"
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_HOST: "192.168.1.60"}

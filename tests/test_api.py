@@ -12,10 +12,11 @@ from custom_components.woonveilig.api import (
     WoonveiligAuthError,
     WoonveiligClient,
     WoonveiligConnectionError,
+    WoonveiligLocalAccessError,
     basic_auth,
 )
 
-from .conftest import HOST, Gateway
+from .conftest import HOST, Gateway, refused, unreachable
 
 
 @pytest.fixture
@@ -74,12 +75,48 @@ async def test_unexpected_answers(
         await client.async_get_devices()
 
 
-@pytest.mark.parametrize("error", [aiohttp.ClientConnectionError("refused"), TimeoutError()])
+@pytest.mark.parametrize(
+    "error", [aiohttp.ClientConnectionError("reset"), unreachable(), TimeoutError()]
+)
 async def test_unreachable(client: WoonveiligClient, gateway: Gateway, error: Exception) -> None:
     """Network errors and timeouts raise a connection error."""
     gateway.exception["panelCondGet"] = error
-    with pytest.raises(WoonveiligConnectionError, match="cannot reach"):
+    with pytest.raises(WoonveiligConnectionError, match="cannot reach") as info:
         await client.async_get_condition()
+    assert not isinstance(info.value, WoonveiligLocalAccessError)
+
+
+async def test_refused_connection(client: WoonveiligClient, gateway: Gateway) -> None:
+    """A gateway that refuses the connection has its web interface switched off."""
+    gateway.exception["deviceListGet"] = refused()
+    with pytest.raises(WoonveiligLocalAccessError, match="refuses connections"):
+        await client.async_get_devices()
+    assert len(gateway.calls("deviceListGet")) == 1
+
+
+async def test_closed_without_answer_once(client: WoonveiligClient, gateway: Gateway) -> None:
+    """A connection closed without an answer once, such as a stale one, is retried."""
+    gateway.exception["deviceListGet"] = [aiohttp.ServerDisconnectedError()]
+    assert len(await client.async_get_devices()) == 14
+    assert len(gateway.calls("deviceListGet")) == 2
+
+
+async def test_closed_without_answer_again(client: WoonveiligClient, gateway: Gateway) -> None:
+    """A gateway that closes every connection without answering has local access off."""
+    gateway.exception["deviceListGet"] = aiohttp.ServerDisconnectedError()
+    with pytest.raises(WoonveiligLocalAccessError, match="without answering"):
+        await client.async_get_devices()
+    assert len(gateway.calls("deviceListGet")) == 2
+
+
+async def test_closed_connection_and_expired_session(
+    client: WoonveiligClient, gateway: Gateway
+) -> None:
+    """After a while both can happen: a stale connection, then an expired session."""
+    gateway.exception["deviceListGet"] = [aiohttp.ServerDisconnectedError()]
+    gateway.session_expired["deviceListGet"] = 1
+    assert len(await client.async_get_devices()) == 14
+    assert len(gateway.calls("deviceListGet")) == 3
 
 
 async def test_empty_answers(client: WoonveiligClient, gateway: Gateway) -> None:

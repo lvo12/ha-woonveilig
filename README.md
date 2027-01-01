@@ -9,7 +9,7 @@
   <a href="#installation"><img src="https://img.shields.io/badge/Marketplace-custom%20repository-41BDF5" alt="Home Assistant Marketplace: custom repository"></a>
   <a href="https://github.com/lvo12/ha-woonveilig/actions/workflows/tests.yml"><img src="https://github.com/lvo12/ha-woonveilig/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
   <a href="https://github.com/lvo12/ha-woonveilig/actions/workflows/validate.yml"><img src="https://github.com/lvo12/ha-woonveilig/actions/workflows/validate.yml/badge.svg?branch=main" alt="Validate"></a>
-  <img src="https://img.shields.io/badge/Home%20Assistant-2026.3%2B-18BCF2" alt="Home Assistant 2026.3 or later">
+  <img src="https://img.shields.io/badge/Home%20Assistant-2026.8%2B-18BCF2" alt="Home Assistant 2026.8 or later">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/lvo12/ha-woonveilig" alt="License: MIT"></a>
 </p>
 
@@ -32,6 +32,8 @@ its web interface does. There is no cloud, no account and no extra hardware.
   entry of its event log, such as who armed the alarm and from which keypad.
 - Set up from the UI, in English or Dutch. Re-authenticate after a password change, and change the
   address of the gateway without losing anything.
+- Tells you when the gateway's local web interface is switched off, at setup and with a repair
+  issue, and where to ask for it to be switched on.
 - *Download diagnostics* for bug reports, without your password, addresses or device names.
 - Devices you add to the gateway show up without a restart.
 
@@ -59,7 +61,7 @@ the *Triggered* state, the health of every device and the event log.
 Does it work with your gateway, or almost? Please [open an issue](https://github.com/lvo12/ha-woonveilig/issues/new/choose)
 with its model and firmware, so this list can grow.
 
-You need Home Assistant 2026.3 or later, a gateway with its local web interface switched on, and
+You need Home Assistant 2026.8 or later, a gateway with its local web interface switched on, and
 the address, user name and password of that web interface. Give the gateway a fixed IP address in
 your router.
 
@@ -101,9 +103,14 @@ An email in Dutch can be as short as this:
 >
 > Met vriendelijke groet,
 
+**The integration tells you.** When the gateway refuses the connection or closes it without
+answering, setup says that its local web interface is switched off. If that happens while the
+integration runs, for three updates in a row, a repair issue appears under *Settings → System →
+Repairs*. It goes away by itself once the gateway answers again.
+
 **Firmware updates:** the firmware update button in the Woonveilig app installs new firmware
 without asking for confirmation. Whether a later update switches local access off again is not
-known. If Home Assistant can't reach the gateway after an update, do the check above again.
+known; if it does, you get the repair issue above.
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -121,7 +128,7 @@ Or by hand:
    first.
 3. Open *Woonveilig / Egardia*, select *Install*, and restart Home Assistant.
 
-### HACS (Home Assistant 2026.3 to 2026.10)
+### HACS (Home Assistant 2026.8 to 2026.10)
 
 1. In HACS, open the ⋮ menu and choose *Custom repositories*.
 2. Add `https://github.com/lvo12/ha-woonveilig` with type *Integration*.
@@ -237,9 +244,9 @@ actions:
 ## Troubleshooting
 
 - **Cannot connect:** check that you can open `http://<gateway address>` in a browser on the same
-  network, and that Home Assistant can reach that address. If the page stays blank, the gateway's
-  local web interface is switched off; see [Local access](#local-access).
-- **It stopped working after a gateway update:** see the last part of [Local access](#local-access).
+  network, and that Home Assistant can reach that address.
+- **Local web interface switched off:** the gateway refuses the connection or closes it without
+  answering. See [Local access](#local-access).
 - **Session expired:** the gateway sometimes refuses the first request after a while with
   *Session expired*. The integration retries once by itself; you only see an error if it keeps
   happening.
@@ -286,13 +293,14 @@ de firmware-update van maart 2024 zet WoonVeilig die uit. Blijft `http://<adres 
 in je browser leeg, mail dan [klantenservice@woonveilig.nl](mailto:klantenservice@woonveilig.nl)
 met het verzoek je huiscentrale vrij te geven voor lokaal gebruik. Dat doen ze als je akkoord gaat
 met twee voorwaarden: ze kunnen de systeemveiligheid niet meer garanderen, en geen werkingsgarantie
-en volledige ondersteuning meer geven. Onder [Local access](#local-access) staan een voorbeeldmail
-en links naar ervaringen van anderen.
+en volledige ondersteuning meer geven. Staat de webinterface uit, dan meldt de integratie dat zelf:
+bij het instellen, en later met een reparatiemelding. Onder [Local access](#local-access) staan een
+voorbeeldmail en links naar ervaringen van anderen.
 
 **Installeren** gaat via de Marketplace (Home Assistant 2026.11 en nieuwer): kies *Instellingen →
 Marketplace → Via link toevoegen*, vul `https://github.com/lvo12/ha-woonveilig` in als GitHub-link
 met type *Integration*, open daarna *Woonveilig / Egardia*, kies *Installeren* en herstart Home
-Assistant. Op 2026.3 tot en met 2026.10 voeg je hem in HACS toe als *custom repository*. Kies daarna
+Assistant. Op 2026.8 tot en met 2026.10 voeg je hem in HACS toe als *custom repository*. Kies daarna
 *Instellingen → Apparaten & diensten → Integratie toevoegen* en vul het adres, de gebruikersnaam en
 het wachtwoord van de webinterface van je huiscentrale in. De integratie is in het Nederlands en
 het Engels; welke taal je ziet, volgt de taal van Home Assistant.

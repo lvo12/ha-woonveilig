@@ -6,12 +6,13 @@ import logging
 
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .api import WoonveiligClient
 from .const import CONF_SCAN_INTERVAL, DOMAIN
-from .coordinator import WoonveiligConfigEntry, WoonveiligCoordinator
+from .coordinator import WoonveiligConfigEntry, WoonveiligCoordinator, local_access_issue_id
+from .entity import gateway_device_fields
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -44,6 +45,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -
         if not taken:
             hass.config_entries.async_update_entry(entry, unique_id=mac)
 
+    # The gateway device comes first, so the wireless devices can name it as their hub.
+    gateway = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **gateway_device_fields(coordinator)
+    )
+    coordinator.gateway_device_id = gateway.id
+
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -51,7 +58,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -
 
 async def async_unload_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -> bool:
     """Unload a gateway."""
+    ir.async_delete_issue(hass, DOMAIN, local_access_issue_id(entry.entry_id))
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -> None:
+    """Forget the repair issue of a removed gateway, also one that never loaded."""
+    ir.async_delete_issue(hass, DOMAIN, local_access_issue_id(entry.entry_id))
 
 
 async def async_migrate_entry(hass: HomeAssistant, entry: WoonveiligConfigEntry) -> bool:

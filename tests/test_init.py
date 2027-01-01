@@ -4,17 +4,24 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import aiohttp
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.setup import async_setup_component
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.woonveilig.const import CONF_SCAN_INTERVAL, DOMAIN
+from custom_components.woonveilig.const import (
+    CONF_SCAN_INTERVAL,
+    DOMAIN,
+    LOCAL_ACCESS_ISSUE_AFTER,
+    LOCAL_ACCESS_URL,
+)
 
-from .conftest import HOST, MAC, USER_INPUT, Gateway
+from .conftest import HOST, MAC, USER_INPUT, Gateway, refused
 
 
 async def test_setup_and_unload(hass: HomeAssistant, setup_entry: MockConfigEntry) -> None:
@@ -235,3 +242,113 @@ async def test_setup_without_gateway_info(
     )
     assert device.model == "Gateway"
     assert device.connections == set()
+
+
+def local_access_issue(issue_registry: ir.IssueRegistry, entry: MockConfigEntry) -> ir.IssueEntry:
+    """Return the repair issue about a switched-off web interface, if raised."""
+    return issue_registry.async_get_issue(DOMAIN, f"local_access_closed_{entry.entry_id}")
+
+
+async def test_local_access_closed_at_setup(
+    hass: HomeAssistant,
+    gateway: Gateway,
+    mock_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """A gateway with its web interface off at setup raises a repair issue right away."""
+    gateway.exception["deviceListGet"] = refused()
+    mock_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_entry.entry_id)
+    assert mock_entry.state is ConfigEntryState.SETUP_RETRY
+    issue = local_access_issue(issue_registry, mock_entry)
+    assert issue is not None
+    assert issue.translation_key == "local_access_closed"
+    assert issue.translation_placeholders == {"host": HOST, "docs_url": LOCAL_ACCESS_URL}
+    assert issue.learn_more_url == LOCAL_ACCESS_URL
+    assert issue.severity is ir.IssueSeverity.ERROR
+    assert not issue.is_fixable
+
+    # Once customer service switched it on, the next try works and the issue goes away.
+    del gateway.exception["deviceListGet"]
+    assert await hass.config_entries.async_reload(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_entry.state is ConfigEntryState.LOADED
+    assert local_access_issue(issue_registry, mock_entry) is None
+
+
+async def test_local_access_closed_while_running(
+    hass: HomeAssistant,
+    gateway: Gateway,
+    setup_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """While running, the issue follows a few failed updates, and goes when it answers."""
+    for _ in range(LOCAL_ACCESS_ISSUE_AFTER - 1):
+        gateway.exception["deviceListGet"] = refused()
+        freezer.tick(timedelta(seconds=61))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        assert hass.states.get("binary_sensor.front_door").state == STATE_UNAVAILABLE
+        # A restarting gateway also refuses connections for a moment.
+        assert local_access_issue(issue_registry, setup_entry) is None
+
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert local_access_issue(issue_registry, setup_entry) is not None
+
+    del gateway.exception["deviceListGet"]
+    freezer.tick(timedelta(seconds=61))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.front_door").state == "off"
+    assert local_access_issue(issue_registry, setup_entry) is None
+
+
+async def test_local_access_issue_removed_on_unload(
+    hass: HomeAssistant,
+    gateway: Gateway,
+    setup_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Unloading the gateway takes its issue along."""
+    gateway.exception["deviceListGet"] = aiohttp.ServerDisconnectedError()
+    for _ in range(LOCAL_ACCESS_ISSUE_AFTER):
+        freezer.tick(timedelta(seconds=61))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert local_access_issue(issue_registry, setup_entry) is not None
+    assert await hass.config_entries.async_unload(setup_entry.entry_id)
+    assert local_access_issue(issue_registry, setup_entry) is None
+
+
+async def test_local_access_issue_removed_with_entry(
+    hass: HomeAssistant,
+    gateway: Gateway,
+    mock_entry: MockConfigEntry,
+    issue_registry: ir.IssueRegistry,
+) -> None:
+    """Removing a gateway that never loaded also removes its issue."""
+    gateway.exception["deviceListGet"] = refused()
+    mock_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_entry.entry_id)
+    assert local_access_issue(issue_registry, mock_entry) is not None
+    await hass.config_entries.async_remove(mock_entry.entry_id)
+    assert local_access_issue(issue_registry, mock_entry) is None
+
+
+async def test_no_deprecated_calls(
+    hass: HomeAssistant,
+    gateway: Gateway,
+    mock_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Home Assistant reports no deprecated use, such as via_device, by this integration."""
+    # Set up here rather than in a fixture: caplog only sees what happens in the test.
+    mock_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(mock_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_entry.state is ConfigEntryState.LOADED
+    assert "Detected that custom integration 'woonveilig'" not in caplog.text

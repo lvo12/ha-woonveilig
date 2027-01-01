@@ -37,7 +37,8 @@
     "error": {
       "cannot_connect": "Cannot reach the gateway. Check the address and that the gateway is on.",
       "invalid_auth": "The gateway refused the user name or password.",
-      "unknown": "Unexpected error, see the log for details."
+      "unknown": "Unexpected error, see the log for details.",
+      "local_access_closed": "The device at this address refuses connections to its web interface, or closes them without answering. If it is your gateway, its local web interface is switched off. Ask Woonveilig's customer service to switch it on: {docs_url}"
     },
     "abort": {
       "already_configured": "This gateway is already set up.",
@@ -88,6 +89,15 @@
     },
     "command_failed": {
       "message": "The gateway did not accept the command: {error}"
+    },
+    "local_access_closed": {
+      "message": "The gateway at {host} refuses connections to its web interface, or closes them without answering. Its local web interface is probably switched off."
+    }
+  },
+  "issues": {
+    "local_access_closed": {
+      "title": "The local web interface of the Woonveilig gateway is switched off",
+      "description": "The gateway at {host} refuses connections to its web interface, or closes them without answering. Until it answers again, Home Assistant can't show or change the state of the alarm.\n\nWoonveilig switches the local web interface off by default, and a firmware update may switch it off again. Ask Woonveilig's customer service to release the gateway for local use; the [documentation]({docs_url}) explains how.\n\nThis message goes away by itself once the gateway answers again."
     }
   }
 }

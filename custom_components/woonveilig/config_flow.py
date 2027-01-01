@@ -21,12 +21,18 @@ from homeassistant.helpers.selector import (
 )
 import voluptuous as vol
 
-from .api import WoonveiligAuthError, WoonveiligClient, WoonveiligConnectionError
+from .api import (
+    WoonveiligAuthError,
+    WoonveiligClient,
+    WoonveiligConnectionError,
+    WoonveiligLocalAccessError,
+)
 from .const import (
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     GATEWAY_NAME,
+    LOCAL_ACCESS_URL,
     MAX_SCAN_INTERVAL,
     MIN_SCAN_INTERVAL,
 )
@@ -49,6 +55,8 @@ REAUTH_SCHEMA = vol.Schema(
     }
 )
 RECONFIGURE_SCHEMA = vol.Schema({vol.Required(CONF_HOST): str})
+# Used by the local_access_closed error.
+PLACEHOLDERS = {"docs_url": LOCAL_ACCESS_URL}
 
 
 async def validate_gateway(
@@ -60,6 +68,8 @@ async def validate_gateway(
         await client.async_get_devices()
     except WoonveiligAuthError:
         return None, {"base": "invalid_auth"}
+    except WoonveiligLocalAccessError:
+        return None, {"base": "local_access_closed"}
     except WoonveiligConnectionError:
         return None, {"base": "cannot_connect"}
     except Exception:
@@ -97,6 +107,7 @@ class WoonveiligConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="user",
             data_schema=self.add_suggested_values_to_schema(USER_SCHEMA, user_input),
+            description_placeholders=PLACEHOLDERS,
             errors=errors,
         )
 
@@ -121,7 +132,7 @@ class WoonveiligConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(
                 REAUTH_SCHEMA, user_input or {CONF_USERNAME: entry.data[CONF_USERNAME]}
             ),
-            description_placeholders={"host": entry.data[CONF_HOST]},
+            description_placeholders={**PLACEHOLDERS, "host": entry.data[CONF_HOST]},
             errors=errors,
         )
 
@@ -146,6 +157,7 @@ class WoonveiligConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=self.add_suggested_values_to_schema(
                 RECONFIGURE_SCHEMA, user_input or {CONF_HOST: entry.data[CONF_HOST]}
             ),
+            description_placeholders=PLACEHOLDERS,
             errors=errors,
         )
 
