@@ -31,6 +31,15 @@ ruff check . && ruff format --check .
 python -m pytest --cov
 ```
 
+The end-to-end test runs the integration and the blueprint in a real Home Assistant container,
+against a pretend gateway, on a Docker network without internet. It fails on a failed check, and
+on any warning or error that Home Assistant logs about the integration, such as a deprecated call.
+CI runs it against the oldest supported release and the current one:
+
+```bash
+tests/e2e/run.sh ghcr.io/home-assistant/home-assistant:stable
+```
+
 - The tests run against a simulated gateway (`tests/conftest.py`) that answers with anonymised
   responses from a real one (`tests/fixtures/`). Add a fixture when you add support for a new
   answer.

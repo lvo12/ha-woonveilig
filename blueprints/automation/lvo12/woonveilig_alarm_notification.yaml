@@ -1,0 +1,123 @@
+blueprint:
+  name: Woonveilig alarm notification
+  description: >-
+    Sends a notification to your phone when the Woonveilig / Egardia alarm goes off, with the
+    newest entry of the gateway's event log, such as the detector that triggered it. By default
+    the notification also sounds when the phone is on silent. More actions, such as turning on
+    the lights, can run along with it.
+  domain: automation
+  author: lvo12
+  source_url: https://github.com/lvo12/ha-woonveilig/blob/main/blueprints/automation/lvo12/woonveilig_alarm_notification.yaml
+  homeassistant:
+    min_version: "2026.8.0"
+  input:
+    alarm_panel:
+      name: Alarm panel
+      description: The Woonveilig alarm panel to watch.
+      selector:
+        entity:
+          filter:
+            - integration: woonveilig
+              domain: alarm_control_panel
+    phone:
+      name: Phone
+      description: The phone with the Home Assistant app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    critical:
+      name: Sound on silent
+      description: >-
+        Let the notification sound even when the phone is on silent or in a focus mode: a
+        critical alert on iPhone, the alarm channel on Android.
+      default: true
+      selector:
+        boolean:
+    title:
+      name: Title
+      default: Alarm!
+      selector:
+        text:
+    message:
+      name: Message
+      description: The newest event of the gateway's log follows on the next line.
+      default: The alarm went off.
+      selector:
+        text:
+          multiline: true
+    extra_actions:
+      name: More actions
+      description: Optional actions that run after the notification, such as turning on lights.
+      default: []
+      selector:
+        action:
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input alarm_panel
+    to: triggered
+
+variables:
+  critical: !input critical
+  intro: !input message
+  panel: !input alarm_panel
+  # The "Last event" sensor sits on the same device as the alarm panel.
+  event_sensor: >-
+    {{ device_entities(device_id(panel))
+       | select('match', 'sensor\.')
+       | select('is_state_attr', 'device_class', 'timestamp')
+       | first | default('') }}
+
+actions:
+  # The alarm panel changes a moment before the "Last event" sensor reads the new log entry.
+  - wait_template: >-
+      {{ not event_sensor
+         or as_timestamp(states[event_sensor].last_updated, 0)
+            >= as_timestamp(trigger.to_state.last_changed) - 2 }}
+    timeout: "00:00:05"
+    continue_on_timeout: true
+  - variables:
+      event_line: >-
+        {% if event_sensor and state_attr(event_sensor, 'action') %}
+          {%- set when = states(event_sensor) | as_datetime(none) -%}
+          {{ [when | as_local | as_timestamp | timestamp_custom('%H:%M') if when else none,
+              state_attr(event_sensor, 'action'),
+              state_attr(event_sensor, 'source')] | select | join(' · ') }}
+        {%- endif %}
+      text: "{{ intro ~ ('\n' ~ event_line if event_line else '') }}"
+  - choose:
+      - conditions: "{{ critical }}"
+        sequence:
+          - domain: mobile_app
+            type: notify
+            device_id: !input phone
+            title: !input title
+            message: "{{ text }}"
+            data:
+              push:
+                interruption-level: critical
+                sound:
+                  name: default
+                  critical: 1
+                  volume: 1.0
+              ttl: 0
+              priority: high
+              channel: alarm_stream
+            continue_on_error: true
+    default:
+      - domain: mobile_app
+        type: notify
+        device_id: !input phone
+        title: !input title
+        message: "{{ text }}"
+        data:
+          push:
+            interruption-level: time-sensitive
+          ttl: 0
+          priority: high
+        continue_on_error: true
+  - sequence: !input extra_actions

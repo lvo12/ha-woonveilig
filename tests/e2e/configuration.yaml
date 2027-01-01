@@ -1,0 +1,9 @@
+default_config:
+homeassistant:
+  name: Home
+  time_zone: Europe/Amsterdam
+  country: NL
+  unit_system: metric
+automation: !include automations.yaml
+logger:
+  default: warning
