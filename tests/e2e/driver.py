@@ -40,6 +40,7 @@ class HomeAssistant:
     def __init__(self, session: aiohttp.ClientSession, token: str) -> None:
         """Use the session with this access token."""
         self.session = session
+        self.token = token
         self.headers = {"Authorization": f"Bearer {token}"}
 
     async def call(self, method: str, path: str, body: Any = None) -> Any:
@@ -136,11 +137,11 @@ async def login(session: aiohttp.ClientSession) -> HomeAssistant:
         },
     ) as resp:
         token = (await resp.json())["access_token"]
-    STATE.write_text(json.dumps({"token": token}))
     return HomeAssistant(session, token)
 
 
-async def phase_setup(session: aiohttp.ClientSession) -> None:
+async def phase_setup(session: aiohttp.ClientSession) -> str:
+    """Log in, add the integration and the blueprint; return the access token."""
     ha = await login(session)
     print("setup flows:", flush=True)
     expected = [
@@ -215,11 +216,10 @@ async def phase_setup(session: aiohttp.ClientSession) -> None:
         return states.get("automation.e2e_alarm_notification") == "on"
 
     await wait_for("automation from the blueprint is on", automation_on)
+    return ha.token
 
 
-async def phase_closed(session: aiohttp.ClientSession) -> None:
-    ha = HomeAssistant(session, json.loads(STATE.read_text())["token"])
-
+async def phase_closed(ha: HomeAssistant) -> None:
     async def closed() -> bool:
         snap = await ha.snapshot()
         return snap["panel_state"] == "unavailable" and snap["issues"] == ["local_access_closed"]
@@ -227,9 +227,7 @@ async def phase_closed(session: aiohttp.ClientSession) -> None:
     await wait_for("web interface off: panel unavailable, repair issue raised", closed)
 
 
-async def phase_recovered(session: aiohttp.ClientSession) -> None:
-    ha = HomeAssistant(session, json.loads(STATE.read_text())["token"])
-
+async def phase_recovered(ha: HomeAssistant) -> None:
     async def recovered() -> bool:
         snap = await ha.snapshot()
         return snap["panel_state"] == "disarmed" and not snap["issues"]
@@ -237,8 +235,8 @@ async def phase_recovered(session: aiohttp.ClientSession) -> None:
     await wait_for("web interface on again: panel disarmed, repair issue gone", recovered)
 
 
-async def phase_alarm(session: aiohttp.ClientSession) -> None:
-    ha = HomeAssistant(session, json.loads(STATE.read_text())["token"])
+async def phase_alarm(ha: HomeAssistant) -> None:
+    session = ha.session
     async with session.get(f"{GATEWAY}/test/alarm?on=1") as resp:
         check(resp.status == 200, "alarm flag set on the gateway")
 
@@ -268,20 +266,32 @@ async def phase_alarm(session: aiohttp.ClientSession) -> None:
 
 
 PHASES = {
-    "setup": phase_setup,
     "closed": phase_closed,
     "recovered": phase_recovered,
     "alarm": phase_alarm,
 }
 
 
-async def main() -> None:
+async def run(phase: str, token: str | None) -> str | None:
+    """Run one phase; setup returns the access token for the later phases."""
     async with aiohttp.ClientSession() as session:
-        await PHASES[sys.argv[1]](session)
+        if phase == "setup":
+            return await phase_setup(session)
+        await PHASES[phase](HomeAssistant(session, token or ""))
+        return None
+
+
+def main() -> None:
+    """Run the phase named on the command line, keeping the access token in STATE."""
+    phase = sys.argv[1]
+    token = None if phase == "setup" else json.loads(STATE.read_text())["token"]
+    new_token = asyncio.run(run(phase, token))
+    if new_token:
+        STATE.write_text(json.dumps({"token": new_token}))
 
 
 try:
-    asyncio.run(main())
+    main()
 except CheckFailed as err:
     print(f"FAILED: {err}", flush=True)
     sys.exit(1)
