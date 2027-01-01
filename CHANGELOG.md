@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.1 (2027-01-01)
+
+- **Fixed: arm and disarm sent the wrong mode.** *Arm home* armed the alarm fully, *Disarm*
+  armed it in home mode and *Arm away* disarmed it. The gateway numbers the modes differently
+  from what v1.1.0 and v1.2.0 sent; this showed in the first test on a real gateway. Showing the
+  state was not affected. **Update before you arm or disarm from Home Assistant.**
+
 ## v1.2.0 (2027-01-01)
 
 - **Local access switched off:** a gateway that refuses the connection, or closes it without

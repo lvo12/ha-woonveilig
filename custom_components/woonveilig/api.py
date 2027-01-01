@@ -64,11 +64,16 @@ def _refused(err: aiohttp.ClientConnectorError) -> bool:
 
 
 class PanelMode(IntEnum):
-    """Modes accepted by ``panelCondPost``."""
+    """Modes accepted by ``panelCondPost``.
 
-    ARM_AWAY = 0
-    ARM_HOME = 1
-    DISARM = 2
+    The numbers of a GATE-03 and later, checked on an HSGW-MAX: 1 gives *Full Arm* and 2 gives
+    *Home Arm 1* in the gateway's event log. The older GATE-01, GATE-02 and WV-1716 number them
+    differently; this integration doesn't support those.
+    """
+
+    DISARM = 0
+    ARM_AWAY = 1
+    ARM_HOME = 2
 
 
 class WoonveiligClient:
