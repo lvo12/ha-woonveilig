@@ -37,7 +37,8 @@ python -m pytest --cov
 - The client for the gateway is in `api.py` and doesn't depend on Home Assistant.
 - Every text the user sees is in `strings.json`, `translations/en.json` and
   `translations/nl.json`. Add new keys to all three.
-- CI runs ruff, the tests, Home Assistant's `hassfest` and the HACS validation.
+- CI runs ruff, the tests, Home Assistant's `hassfest` and the Marketplace validation
+  (`hacs/action`).
 - Keep a pull request to one topic, and write commit messages as `fix: …`, `feat: …`, `docs: …`
   or `ci: …`.
 - Dependencies are kept up to date by [Renovate](https://docs.renovatebot.com): one pull request a
@@ -49,6 +50,7 @@ python -m pytest --cov
    `## vX.Y.Z (date)` to [CHANGELOG.md](CHANGELOG.md), in a pull request.
 2. After the merge, tag the merge commit and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 
-CI checks that the tag matches the manifest, builds `woonveilig.zip` for HACS, and creates the
-GitHub release with the changelog section as its notes. A tag with a suffix, such as
-`v1.2.0-beta.1`, becomes a pre-release, which HACS only offers to users who ask for betas.
+CI checks that the tag matches the manifest, builds `woonveilig.zip` for the Marketplace and HACS,
+and creates the GitHub release with the changelog section as its notes. A tag with a suffix, such
+as `v1.2.0-beta.1`, becomes a pre-release, which the Marketplace and HACS only offer to users who
+ask for pre-releases.

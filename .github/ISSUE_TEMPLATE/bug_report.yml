@@ -17,7 +17,7 @@ body:
     id: version
     attributes:
       label: Integration version
-      description: Settings → Devices & services → Woonveilig / Egardia, or the HACS page.
+      description: Settings → Devices & services → Woonveilig / Egardia, or the Marketplace page.
       placeholder: "1.1.0"
     validations:
       required: true
